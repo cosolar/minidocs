@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://oss.towao.com/proxy/plain/img/2026/20261031201539282661062.png" height="150" alt="MiniDocs 极简智库" />
+  <img src="docs/assets/logo.webp" height="90" alt="MiniDocs 极简智库" />
 </p>
 
 <h1 align="center">极简智库 MiniDocs</h1>
