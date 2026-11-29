@@ -36,6 +36,7 @@ import cn.minims.minidocs.permission.AccessService;
 import cn.minims.minidocs.permission.KbAction;
 import cn.minims.minidocs.share.entity.Share;
 import cn.minims.minidocs.share.entity.ShareViewLog;
+import cn.minims.minidocs.share.mapper.ShareMapper;
 import cn.minims.minidocs.share.mapper.ShareViewLogMapper;
 import cn.minims.minidocs.share.support.SharePublicationSupport;
 import cn.minims.minidocs.tenant.entity.Tenant;
@@ -89,6 +90,7 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
     private final GitVaultService gitVaultService;
     private final GitCloneWorker gitCloneWorker;
     private final SharePublicationSupport publicationSupport;
+    private final ShareMapper shareMapper;
     private final ShareViewLogMapper viewLogMapper;
     private final MiniDocsProperties properties;
 
@@ -225,8 +227,15 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
                         SharePublicationSupport.publishStatusOf(shares.get(kb.getId()))))
                 .count();
         long docTotal = list.stream().mapToLong(kb -> kb.getDocCount() == null ? 0 : kb.getDocCount()).sum();
-        // 访问量取发布分享的 views 累计：分享页与门户阅读都走 recordView，两条链路自然合并到这里
-        long viewTotal = shares.values().stream()
+        /*
+         * 访问量 = 可见集里所有知识库的 PV 合计，不只看整库发布的分享：
+         * 单篇分享（scope=doc）被打开时也在各自的行上累加 views，这里一并合并进来。
+         * 分享页与门户阅读都走 recordView，所以一个数字覆盖两条链路。
+         */
+        List<Share> kbShares = list.isEmpty() ? List.of()
+                : shareMapper.selectList(Wrappers.<Share>lambdaQuery()
+                        .in(Share::getKbId, list.stream().map(KnowledgeBase::getId).toList()));
+        long viewTotal = kbShares.stream()
                 .mapToLong(s -> s.getViews() == null ? 0L : s.getViews())
                 .sum();
 
@@ -242,18 +251,12 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
         // 该表按日一行，同一 share 同一访客同日仅一行，因此计数近似「本月独立访客数」；
         // 卡片提示语用「本月」而不是「本月新增视图」正是这个原因。
         long viewDelta = 0L;
-        if (!list.isEmpty()) {
-            List<Long> shareIds = list.stream()
-                    .map(kb -> shares.get(kb.getId()))
-                    .filter(java.util.Objects::nonNull)
-                    .map(Share::getId)
-                    .toList();
-            if (!shareIds.isEmpty()) {
-                Long c = viewLogMapper.selectCount(Wrappers.<ShareViewLog>lambdaQuery()
-                        .in(ShareViewLog::getShareId, shareIds)
-                        .ge(ShareViewLog::getViewDate, LocalDate.now().withDayOfMonth(1)));
-                viewDelta = c == null ? 0L : c;
-            }
+        List<Long> shareIds = kbShares.stream().map(Share::getId).toList();
+        if (!shareIds.isEmpty()) {
+            Long c = viewLogMapper.selectCount(Wrappers.<ShareViewLog>lambdaQuery()
+                    .in(ShareViewLog::getShareId, shareIds)
+                    .ge(ShareViewLog::getViewDate, LocalDate.now().withDayOfMonth(1)));
+            viewDelta = c == null ? 0L : c;
         }
 
         // 私有 = 已发布 − 公开：分享只有「加密 / 未加密」两种，不存在第三档，相减不会漏项
