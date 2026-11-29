@@ -1659,22 +1659,34 @@ button { font-family: inherit; }
  * 左栏收起后的回收入口：贴着视口左沿的竖条，竖排「目录」两个字。
  *
  * <p>不做成浮在正文上的圆形按钮：正文左内边距只有几十像素，一颗圆形按钮会压到首字；
- * 竖条只有 26px 宽，正好落在内边距里。只在桌面（≥901）出现 —— 窄屏的左右栏本来就是抽屉，
+ * 竖条只有 30px 宽，正好落在内边距里。只在桌面（≥901）出现 —— 窄屏的左右栏本来就是抽屉，
  * 入口在阅读条与底栏那两颗「目录」按钮上。</p>
+ *
+ * <p>用高亮样式常驻，而不是只在 hover 时变色：栏收起以后，页面上再没有第二个「目录」入口，
+ * 读者要能一眼看到它。淡青底 + 主色描边 + 主色文字是站点里「当前可操作」的统一语言，
+ * 与正文的灰字区分得开，又不会比正文更抢眼。</p>
  */
 .md-aside-restore {
   position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 40;
   display: none; flex-direction: column; align-items: center; gap: 6px;
-  width: 26px; padding: 10px 0;
-  border: 1px solid var(--md-border); border-left: 0;
-  border-radius: 0 999px 999px 0;
-  background: var(--md-surface); color: var(--md-text-3);
-  box-shadow: var(--md-shadow-sm); font-family: inherit; font-size: 11px; line-height: 1;
+  width: 30px; padding: 12px 0;
+  border: 1.5px solid color-mix(in srgb, var(--md-primary) 48%, var(--md-border));
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, var(--md-primary) 11%, var(--md-surface));
+  color: var(--md-primary);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--md-primary) 16%, transparent);
+  font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1;
   cursor: pointer;
-  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
 .md-aside-restore span { writing-mode: vertical-rl; letter-spacing: .16em; }
-.md-aside-restore:hover { color: var(--md-primary); border-color: var(--md-primary); background: var(--md-primary-soft); }
+.md-aside-restore:hover {
+  color: var(--md-primary-hover);
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary) 18%, var(--md-surface));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--md-primary) 26%, transparent);
+}
 @media (min-width: 901px) {
   .md-aside-restore { display: flex; }
 }
@@ -1745,20 +1757,29 @@ button { font-family: inherit; }
 /*
  * 右栏收起后的回收入口：贴着视口右沿的竖条，与左栏那条「目录」对称。
  * 同样只在宽屏出现 —— 窄屏右栏是抽屉，入口在阅读条与底栏的「大纲」按钮上。
+ * 高亮样式与左栏一致，见上面 .md-aside-restore 的说明。
  */
 .md-outline-restore {
   position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 40;
   display: none; flex-direction: column; align-items: center; gap: 6px;
-  width: 26px; padding: 10px 0;
-  border: 1px solid var(--md-border); border-right: 0;
-  border-radius: 999px 0 0 999px;
-  background: var(--md-surface); color: var(--md-text-3);
-  box-shadow: var(--md-shadow-sm); font-family: inherit; font-size: 11px; line-height: 1;
+  width: 30px; padding: 12px 0;
+  border: 1.5px solid color-mix(in srgb, var(--md-primary) 48%, var(--md-border));
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: color-mix(in srgb, var(--md-primary) 11%, var(--md-surface));
+  color: var(--md-primary);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--md-primary) 16%, transparent);
+  font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1;
   cursor: pointer;
-  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
 .md-outline-restore span { writing-mode: vertical-rl; letter-spacing: .16em; }
-.md-outline-restore:hover { color: var(--md-primary); border-color: var(--md-primary); background: var(--md-primary-soft); }
+.md-outline-restore:hover {
+  color: var(--md-primary-hover);
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary) 18%, var(--md-surface));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--md-primary) 26%, transparent);
+}
 @media (min-width: 1280px) {
   .md-outline-restore { display: flex; }
 }

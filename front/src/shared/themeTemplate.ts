@@ -66,7 +66,7 @@ const STRUCTURE: Record<string, string> = {
     'linear-gradient(90deg, color-mix(in srgb, var(--md-ink-blue) 8%, transparent), color-mix(in srgb, var(--md-ink-blue) 2%, transparent))',
   '--md-theme-quote-bar-bg': 'linear-gradient(180deg, var(--md-ink-blue), var(--md-accent))',
   '--md-theme-quote-bar-width': '3px',
-  '--md-theme-quote-radius': '0 var(--md-radius-sm) var(--md-radius-sm) 0',
+  '--md-theme-quote-radius': 'var(--md-radius-sm)',
   '--md-theme-quote-color': 'var(--md-text-2)',
   '--md-theme-inline-code-bg': 'color-mix(in srgb, var(--md-ink-teal) 10%, var(--md-surface-2))',
   '--md-theme-inline-code-color': 'var(--md-ink-teal)',
