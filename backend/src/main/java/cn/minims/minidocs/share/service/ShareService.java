@@ -44,10 +44,11 @@ public interface ShareService {
     Share findByToken(String token);
 
     /**
-     * 记一次访问；返回<b>本次是否真的计入了浏览量</b>。
+     * 记一次<b>整页浏览</b>；返回本次是否计入了浏览量（当前实现恒为 {@code true}）。
      *
-     * <p>口径：一个访客对同一个知识库，<b>每天只计一次</b> —— 读者翻文档、切上一篇、刷新页面
-     * 都不再计数；隔天再来才是新的一次。调用方要用返回值拼「含本次」的累计值。</p>
+     * <p>调用方只在页面首次加载或刷新时调用；站内切换文档不调。浏览量（PV）每次都 +1，
+     * 同时尽量往 {@code share_view_log} 补一行当天的访客记录，供后台统计独立访客（UV）——
+     * 同一访客同一天重复来访只留一行。两个口径互不影响。</p>
      */
     boolean recordView(Share share, String ip, String userAgent);
 

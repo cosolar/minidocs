@@ -246,16 +246,17 @@ public class ShareServiceImpl implements ShareService {
         String visitorHash = HashUtil.sha256Prefix(ip + "|" + (userAgent == null ? "" : userAgent), 16);
 
         /*
-         * 浏览次数按「每位访客每天最多一次」计，切换文档、刷新页面都不再累加。
+         * 两个口径分开记：
          *
-         * <p>之前是按会话冷却（距上次计数超过 N 分钟再算一次）判的，可读者在库里翻几篇文档、
-         * 切回上一篇，数字就跟着往上跳 —— 这个数字表达的是「这个知识库被访问过多少次」，
-         * 不是「文档被翻开过多少次」，不该由读者点了多少篇文档决定。</p>
+         * <ul>
+         *   <li><b>PV（shares.views）</b>：调用方只在「整页加载」时调用本方法（刷新 / 首次打开），
+         *       所以这里无条件 +1；站内切换文档的请求根本不会进来。</li>
+         *   <li><b>UV（share_view_log）</b>：同一访客同一天只留一行，由
+         *       {@code uk_view_dedup(share_id, visitor_hash, view_date)} 挡住重复；
+         *       后台的「独立访客」与知识库月度浏览都读这张表。</li>
+         * </ul>
          *
-         * <p>现在直接交给 {@code uk_view_dedup(share_id, visitor_hash, view_date)}：
-         * 当天第一次写入成功就 views +1，之后同一天同一访客再访问只会撞唯一键、被判为不计。
-         * 判断不依赖任何时间字段的回读与比较，所以换库（SQLite / MySQL）也不会因为时区或
-         * 类型映射而误判成「上次访问很久以前」。同一访客隔天再来，是新的一行、新的一次。</p>
+         * <p>两者故意不绑在一起：刷新要能看见 PV 增长，但同一个人当天刷十次也只算一个 UV。</p>
          */
         ShareViewLog viewLog = new ShareViewLog();
         viewLog.setShareId(share.getId());
@@ -264,14 +265,10 @@ public class ShareServiceImpl implements ShareService {
         try {
             viewLogMapper.insert(viewLog);
         } catch (Exception e) {
-            if (isDuplicateView(e)) {
-                // 今天已经为这个访客记过：不加，页面上的数字自然稳住，读者也不会被日志刷屏
-                return false;
+            // 撞唯一键 = 今天已经为这位访客记过 UV，属正常；其它错误只记日志，不能拖累本次浏览
+            if (!isDuplicateView(e)) {
+                log.warn("访问日志写入失败：{}", e.getMessage());
             }
-            // 去重日志写不进去时不能继续加：视图侧紧接着要按「本次是否计数」拼累计值，
-            // 两边不一致会让页面上「浏览量」比后台列表多 1，比少记一次更难解释。
-            log.warn("访问记录跳过：{}", e.getMessage());
-            return false;
         }
 
         shareMapper.update(null, Wrappers.<Share>lambdaUpdate()

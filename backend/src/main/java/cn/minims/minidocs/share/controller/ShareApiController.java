@@ -91,6 +91,7 @@ public class ShareApiController {
     @GetMapping("/api/share/{token}")
     public ApiResponse<ShareReadVO> read(@PathVariable String token,
                                         @RequestParam(required = false) String path,
+                                        @RequestParam(defaultValue = "false") boolean visit,
                                         HttpServletRequest request) {
         Share share = requireLive(token);
 
@@ -136,23 +137,27 @@ public class ShareApiController {
             }
         }
 
-        /*
-         * 先记一次访问再组装视图，但浏览量只在「今天第一次访问」那次才 +1（见 ShareService#recordView），
-         * 所以这里要按返回值补：读者切文档时这个值是 0，页面上看到的数字才不会跟着跳。
-         */
-        boolean counted = shareService.recordView(share, AccessLogFilter.clientIp(request),
-                request.getHeader("User-Agent"));
-
         ReaderService.ReadRequest readRequest = new ReaderService.ReadRequest("share",
                 AppPaths.of("/share/" + token + "/asset/"), AppPaths.of("/share/" + token + "/cover"),
                 AppPaths.of("/share/" + token + "?path="),
                 singleDoc ? Variant.DOC : Variant.KB, singleDoc, !singleDoc,
                 singleDoc ? share.getDocPath() : null, path,
                 token, expiresText(share),
-                (long) (share.getViews() == null ? 0 : share.getViews()) + (counted ? 1 : 0));
+                (long) (share.getViews() == null ? 0 : share.getViews()));
         ReadView view = readerService.build(kb, readRequest);
         if (view.isEmpty()) {
             throw BizException.notFound("内容已删除");
+        }
+        /*
+         * 浏览量只在「整页加载」时 +1：前端仅在页面首次加载 / 刷新后带上 visit=1，
+         * 站内切换文档的请求不带，所以数字不会跟着翻文档往上跳。
+         * UV 的去重仍在 recordView 里按「分享 + 访客 + 当天」处理。
+         *
+         * <p>记账放在正文确认存在之后：链接打错、内容已删除这类 404 不该算一次浏览。</p>
+         */
+        if (visit && shareService.recordView(share, AccessLogFilter.clientIp(request),
+                request.getHeader("User-Agent"))) {
+            view.setViews((view.getViews() == null ? 0 : view.getViews()) + 1);
         }
         view.setMenu(resolveMenu(share, view));
         /*

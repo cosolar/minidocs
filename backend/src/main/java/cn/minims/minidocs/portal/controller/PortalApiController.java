@@ -137,6 +137,7 @@ public class PortalApiController {
     @GetMapping("/api/portal/kb/{org}/{slug}")
     public ApiResponse<PortalReadVO> read(@PathVariable String org, @PathVariable String slug,
                                           @RequestParam(required = false) String path,
+                                          @RequestParam(defaultValue = "false") boolean visit,
                                           HttpServletRequest request) {
         LoginUser user = currentUserResolver.resolve();
         PortalTarget target = resolve(org, slug, user, request);
@@ -144,16 +145,18 @@ public class PortalApiController {
             return ApiResponse.ok(PortalReadVO.needPassword(target.kb().getName()));
         }
         KnowledgeBase kb = target.kb();
-        // 分享页与门户共用同一枚 cookie，因此同一发布分享只应算一次访问。这里只补登「本库并非由本人读权放行」的
-        // 那次：有自身读权的成员（含 OWNER / 名单成员）打开自己的库不算一次分享访问；游客与无自身读权的成员
-        // 走的是分享门，才算。未发布（无 share 行）自然不记。
-        if (!target.byOwnRead()) {
+        ReadView view = readerService.build(kb, ReaderService.ReadRequest.portal(org, slug, path));
+        // 分享页与门户共用同一枚 cookie，但两边都是独立页面加载，各计一次。
+        // 只补登「本库并非由本人读权放行」的那次：有自身读权的成员（含 OWNER / 名单成员）打开自己的库不算访问；
+        // 游客与无自身读权的成员走的是分享门，才算。未发布（无 share 行）自然不记。
+        // 且只有整页加载（visit=1）才记：站内切换文档不带这个标记，浏览量不会跟着翻文档跳。
+        // 记账放在正文构建之后：地址打错、内容已删除的 404 不算浏览。
+        if (!target.byOwnRead() && visit) {
             Share published = publicationSupport.find(kb.getId());
             if (published != null) {
                 shareService.recordView(published, AccessLogFilter.clientIp(request), request.getHeader("User-Agent"));
             }
         }
-        ReadView view = readerService.build(kb, ReaderService.ReadRequest.portal(org, slug, path));
         view.setLoggedIn(user != null);
         // 用库所属组织的规范 slug：从旧别名地址打开时，页面里的「进入工作区」与分享链接也不能继续带旧值
         view.setOrgSlug(target.orgSlug());

@@ -90,7 +90,7 @@ class PortalCoverAccessTest extends MiniDocsTestBase {
                 .hasMessageContaining("知识库不存在或未公开");
 
         // 阅读接口仍返回「需要口令」，正文没有被顺带放开
-        var read = portalController.read(fixture.tenantSlug(), fixture.kbSlug(), null,
+        var read = portalController.read(fixture.tenantSlug(), fixture.kbSlug(), null, false,
                 new MockHttpServletRequest("GET", "/api/portal/kb/x/y"));
         assertThat(read.data().state()).isEqualTo("password");
     }

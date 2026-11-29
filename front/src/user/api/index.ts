@@ -9,10 +9,11 @@ export const portalApi = {
   /** 门户卡片列表：一次一页，滚到底续拉下一页（只出已发布的库，access 筛公开/私有） */
   kbs: (params: { page: number; size: number; sort: string; access?: string; keyword?: string }) =>
     request<PageResult<KbVO>>({ url: '/portal/kbs', params }),
-  kb: (orgSlug: string, slug: string, path?: string) =>
+  kb: (orgSlug: string, slug: string, path?: string, visit = false) =>
     request<PortalReadVO>({
       url: `/portal/kb/${encodeURIComponent(orgSlug)}/${encodeURIComponent(slug)}`,
-      params: path ? { path } : undefined
+      // visit 只在整页加载（首次进入 / 刷新）时带一次；站内切换文档不带，后端据此区分 PV 与翻页
+      params: { ...(path ? { path } : {}), ...(visit ? { visit: 1 } : {}) }
     }),
   /** 私有库口令校验；通过后后端下发免密 Cookie，随后重取 kb() 即可读到正文 */
   verifyKb: (orgSlug: string, slug: string, password: string) =>
@@ -27,8 +28,11 @@ export const portalApi = {
 
 /** 外部分享 */
 export const shareApi = {
-  read: (token: string, path?: string) =>
-    request<ShareReadVO>({ url: `/share/${encodeURIComponent(token)}`, params: path ? { path } : undefined }),
+  read: (token: string, path?: string, visit = false) =>
+    request<ShareReadVO>({
+      url: `/share/${encodeURIComponent(token)}`,
+      params: { ...(path ? { path } : {}), ...(visit ? { visit: 1 } : {}) }
+    }),
   /** 口令错误时后端返回 401，由页面自行处理 */
   verify: (token: string, password: string) =>
     request<void>({

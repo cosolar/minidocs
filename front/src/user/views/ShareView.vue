@@ -25,6 +25,14 @@ const router = useRouter()
 const state = ref<State>('loading')
 /** 已有正文、正在切换文档：保留整页骨架，只在正文区做轻量提示 */
 const switching = ref(false)
+/**
+ * 本次页面加载是否还没计过浏览。
+ *
+ * <p>只有整页加载（首次打开 / 刷新）后的第一次成功取到正文才算一次浏览；站内切换文档
+ * 仍走同一个 load()，但标记已置 false，请求不再带 visit，浏览量不会跟着翻文档上涨。
+ * 这是组件实例级变量：刷新会新建实例，自然回到 true。</p>
+ */
+let visitPending = true
 const view = ref<ReadView | null>(null)
 const kbName = ref('')
 const errorMessage = ref('')
@@ -60,7 +68,7 @@ async function load() {
   }
   verifyError.value = ''
   try {
-    const data = await shareApi.read(token.value, docPath.value)
+    const data = await shareApi.read(token.value, docPath.value, visitPending)
     kbName.value = data.kbName || ''
     if (data.state === 'password') {
       state.value = 'password'
@@ -70,6 +78,8 @@ async function load() {
     }
     view.value = data.view ?? null
     state.value = 'ok'
+    // 正文已经拿到，本次页面加载的浏览记录用掉了；后面切文档不再带 visit
+    visitPending = false
     /*
      * 配了菜单但地址里没指定文档时落到第一项：否则读者落在「全库第一篇」，而它可能不属于
      * 任何菜单项，导航条一个都不亮，看起来就像一排坏掉的装饰。

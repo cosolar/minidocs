@@ -17,6 +17,14 @@ const route = useRoute()
 const state = ref<State>('loading')
 /** 已有正文、正在切换文档：三栏骨架留在原地，只在正文区做轻量提示 */
 const switching = ref(false)
+/**
+ * 本次页面加载是否还没计过浏览。
+ *
+ * <p>只有整页加载（首次进入 / 刷新）后的第一次成功取到正文才算一次浏览；站内切换文档
+ * 仍走同一个 load()，但标记已置 false，请求不再带 visit，浏览量不会跟着翻文档上涨。
+ * 这是组件实例级变量：刷新会新建实例，自然回到 true。</p>
+ */
+let visitPending = true
 const view = ref<ReadView | null>(null)
 /** 私有库口令弹层要用的库名（此时正文尚未下发） */
 const kbName = ref('')
@@ -56,7 +64,7 @@ async function load() {
   }
   verifyError.value = ''
   try {
-    const data = await portalApi.kb(orgSlug.value, slug.value, docPath.value)
+    const data = await portalApi.kb(orgSlug.value, slug.value, docPath.value, visitPending)
     kbName.value = data.kbName || ''
     if (data.state === 'login') {
       // 门户曝光范围收窄到「登录用户」或「维护者」：匿名访客连正文都拿不到
@@ -73,6 +81,8 @@ async function load() {
     }
     view.value = data.view ?? null
     state.value = 'ok'
+    // 正文已经拿到，本次页面加载的浏览记录用掉了；后面切文档不再带 visit
+    visitPending = false
   } catch (error) {
     const info = toApiErrorInfo(error)
     // 未发布 / 不在可见集就是 404：读轴不确认库的存在（规范 §2.5）
