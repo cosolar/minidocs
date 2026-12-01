@@ -82,6 +82,13 @@ function enhanceCodeBlocks(root: ParentNode) {
   root.querySelectorAll<HTMLPreElement>('pre > code').forEach((code) => {
     const pre = code.parentElement as HTMLPreElement
     if (!pre) return
+    /*
+     * 图表源码区（.mermaid-block__source 就是一个 pre）是这条流水线自己生成的，
+     * 不是作者写的代码块。预览每轮后处理都会重跑，不跳过的话第二遍会给它再套一层
+     * 代码工具条：工具条落在 .mermaid-block 里露在图下方，源码那个 pre 又是隐藏的，
+     * 于是图上多出一条空的「text / 复制」。
+     */
+    if (pre.closest('.mermaid-block')) return
     const match = /language-([\w+#-]+)/.exec(code.className || '')
     const fence = match ? match[1].toLowerCase() : ''
     // 先过别名：作者写的 `env` / `plain` / `jsonl` 这些名字 hljs 自己认不出来

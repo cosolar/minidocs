@@ -743,26 +743,38 @@ function collectHeadings(): HTMLElement[] {
  * {@code Java核心面试知识点} → {@code java-核心面试知识点}。补连字符那条只认「紧邻」：
  * 中间有空格时空白已经变成连字符了，再补就变成 {@code 11--基本}。</p>
  */
+/**
+ * 标题锚点 slug —— 必须与后端 {@code MarkdownService#uniqueId} 逐条一致。
+ *
+ * <p>同一篇文档在编辑页与阅读页会各算一次 id：这里少一条规则，作者写的
+ * {@code [见第 2 节](#第-2-节)} 在预览里能跳、发出去就跳不到；带重复标题时
+ * 两侧的 {@code -2} 序号也会错开，第二条永远指到第一条。</p>
+ */
 function slugifyHeading(text: string): string {
-  return text
+  let base = text
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/([a-z0-9])([\u4e00-\u9fff\u3400-\u4dbf])/g, '$1-$2')
-    .replace(/[^\p{L}\p{N}-]/gu, '')
+    .replace(/[\s\u00a0]+/g, '-')
+    .replace(/[^\p{L}\p{N}\-_]/gu, '')
     .replace(/-{2,}/g, '-')
     .replace(/^-+|-+$/g, '')
+  if (!base) base = 'section'
+  return base.length > 64 ? base.slice(0, 64) : base
 }
 
 function postProcessPreview() {
   const headings = collectHeadings()
-  // 同名标题要错开：两个「说明」都slug 成「说明」，后者会顶掉前者，目录里的第二条就永远跳不到
-  const seen = new Map<string, number>()
+  /*
+   * 同名标题要错开，且序号规则必须与后端一致：后端从 -2 起（x、x-2、x-3），
+   * 这里以前从 -1 起，预览与阅读页的第二条同名标题就会指向两个不同的 id。
+   */
+  const used = new Set<string>()
   headings.forEach((heading) => {
     const base = slugifyHeading(heading.textContent || '')
-    const count = seen.get(base) || 0
-    seen.set(base, count + 1)
-    const id = count === 0 ? base : `${base}-${count}`
+    let id = base
+    let index = 2
+    while (used.has(id)) id = `${base}-${index++}`
+    used.add(id)
     if (heading.id !== id) heading.id = id
   })
   const host = previewHost()
@@ -1160,6 +1172,17 @@ function syncActiveHeading() {
   headings.forEach((heading, index) => {
     if (heading.getBoundingClientRect().top <= threshold) current = index
   })
+  /*
+   * 文末的最后一节没有「下文」可以继续滚，顶边永远越不过判定线：
+   * 滚到底时高亮会一直卡在上一节（例如停在「怎么用」，眼前却是「小结」）。
+   * 真正到底就把最后一节认作当前章节 —— 此时读者眼前的内容正是它。
+   */
+  if (
+    host.scrollHeight > host.clientHeight + 2 &&
+    host.scrollHeight - host.clientHeight - host.scrollTop <= 2
+  ) {
+    current = headings.length - 1
+  }
   if (`${current}` !== activeOutlineKey.value) activeOutlineKey.value = `${current}`
 }
 

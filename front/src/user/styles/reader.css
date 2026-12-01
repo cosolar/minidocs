@@ -748,18 +748,60 @@ button { font-family: inherit; }
   animation: md-read-spin .7s linear infinite;
 }
 @keyframes md-read-spin { to { transform: rotate(360deg); } }
+/*
+ * 文章末尾的上一篇 / 下一篇。
+ *
+ * <p>原先只是两个描边盒子：只有「下一篇」时卡片落在左半边、文字却右对齐，看着像没排完版；
+ * 两张卡片也没有任何方向感。现在把方向交给一枚折角箭头，悬停时抬一档底色与投影，
+ * 读者一眼能看出「点它会往哪走」。</p>
+ *
+ * <p>只存在一条时：下一篇贴右列（与它本来指向的「下一章」位置一致），上一篇留在左列。</p>
+ */
 .md-doc__nav {
   display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-  margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--md-border);
+  margin-top: 44px; padding-top: 22px; border-top: 1px solid var(--md-border);
 }
 .md-doc__nav-item {
-  display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
-  border: 1px solid var(--md-border); border-radius: var(--md-radius-sm); background: var(--md-surface);
+  position: relative; display: flex; flex-direction: column; gap: 5px;
+  padding: 15px 18px;
+  border: 1px solid var(--md-border); border-radius: 12px; background: var(--md-surface);
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.md-doc__nav-item:hover { border-color: var(--md-primary); }
-.md-doc__nav-item small { color: var(--md-text-3); font-size: 11.5px; }
-.md-doc__nav-item strong { font-size: 13.5px; font-weight: 600; }
+.md-doc__nav-item--next:only-child { grid-column: 2; }
+.md-doc__nav-item small { color: var(--md-text-3); font-size: 11.5px; letter-spacing: .04em; }
+.md-doc__nav-item strong {
+  font-size: 14px; font-weight: 600; color: var(--md-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: color .16s ease;
+}
 .md-doc__nav-item--next { text-align: right; }
+.md-doc__nav-item:hover {
+  border-color: color-mix(in srgb, var(--md-primary) 55%, var(--md-border));
+  background: color-mix(in srgb, var(--md-primary) 5%, var(--md-surface));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--md-primary) 12%, transparent);
+  transform: translateY(-1px);
+}
+.md-doc__nav-item:hover strong { color: var(--md-primary); }
+.md-doc__nav-item:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+
+/* 箭头只在桌面出现：手机上卡片已经够高，再加一枚折角只会挤标题 */
+@media (min-width: 621px) {
+  .md-doc__nav-item::after {
+    content: ''; position: absolute; top: 50%; width: 7px; height: 7px;
+    border-top: 1.6px solid var(--md-text-3); border-right: 1.6px solid var(--md-text-3);
+    transition: border-color .16s ease, left .16s ease, right .16s ease;
+  }
+  .md-doc__nav-item:not(.md-doc__nav-item--next) { padding-left: 40px; }
+  .md-doc__nav-item:not(.md-doc__nav-item--next)::after {
+    left: 18px; transform: translateY(-50%) rotate(-135deg);
+  }
+  .md-doc__nav-item--next { padding-right: 40px; }
+  .md-doc__nav-item--next::after {
+    right: 18px; transform: translateY(-50%) rotate(45deg);
+  }
+  .md-doc__nav-item:not(.md-doc__nav-item--next):hover::after { left: 15px; border-color: var(--md-primary); }
+  .md-doc__nav-item--next:hover::after { right: 15px; border-color: var(--md-primary); }
+}
 
 .md-outline__title { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--md-text-3); margin: 0 0 10px 4px; }
 .md-outline__list { list-style: none; margin: 0; padding: 0; }
