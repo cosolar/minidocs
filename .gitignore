@@ -44,7 +44,11 @@ Thumbs.db
 # 本地 AI 资产（仅本机使用，含环境信息与内部流程，不随仓库分发）
 /AGENT.md
 /AGENTS.md
-/.qoder/
+/.qoder/*
+# 例外：对外的内容操作手册随仓库分发，供所有人使用
+!/.qoder/skills/
+/.qoder/skills/*
+!/.qoder/skills/minidocs-kb-ops/
 
 # 容器部署：.env 是明文口令，data/ 是数据卷挂载点（文档、头像、日志、SQLite）
 /deploy/.env
