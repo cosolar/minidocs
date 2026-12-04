@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         感谢反馈。请先搜索现有 issue，并确认不是部署配置问题——启动、反代、前缀相关的疑问先看
-        [部署指南](https://github.com/cosolar/minidocs/blob/main/docs/DEPLOYMENT.md)。
+        [部署指南](https://github.com/cosolar/minidocs/blob/main/docs/01-使用手册/02-快速安装/01-使用 Docker 部署.md)。
 
   - type: checkboxes
     id: checklist

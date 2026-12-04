@@ -8,7 +8,7 @@ body:
       value: |
         感谢建议。请先搜索现有 issue，并说明要解决的问题，而不只是方案本身。
         与产品边界有关的（多租户、文档级 ACL、实时协同等）建议先读
-        [使用手册的权限模型](https://github.com/cosolar/minidocs/blob/main/docs/USAGE.md)。
+        [使用手册的权限模型](https://github.com/cosolar/minidocs/blob/main/docs/01-使用手册/03-开始使用/04-知识库与权限.md)。
 
   - type: checkboxes
     id: checklist

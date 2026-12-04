@@ -2,7 +2,8 @@
 #
 #   docker compose up -d
 #
-# 形态为 docs/DEPLOYMENT.md 里的「方案 A：前后端分离 + Nginx」。
+# 形态为「Nginx 静态页面 + 后端接口」的旧双镜像方式，已不是默认交付形态；
+# 单镜像部署见 docs/01-使用手册/02-快速安装/01-使用 Docker 部署.md。
 # 表不用手工导入：DbMigrator 随 jar 启动按 db/migration/mysql/V*.sql 顺序执行，幂等。
 #
 # 数据库：本文件**不含** MySQL 服务。目标机器上已有一个 1Panel 管理的 MySQL 实例，

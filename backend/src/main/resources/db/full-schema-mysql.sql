@@ -438,8 +438,8 @@ INSERT IGNORE INTO site_config (id, config, updated_at) VALUES
 
 -- 8.3 初始管理员（可选，**默认注释**）
 --
--- 通常不需要：应用启动时 AdminInitializer 会用 ADMIN_USER / ADMIN_PASS 自动建这个账号
--- （见 docs/DEPLOYMENT.md 的环境变量表），密码不必落在 SQL 里。
+-- 通常不需要：应用启动时 AdminInitializer 会用 ADMIN_USER / ADMIN_PASS 自动建这个账号，
+-- 密码不必落在 SQL 里。
 --
 -- 只有这两种情况才手工插入：
 --   · 想让初始密码与 ADMIN_PASS 无关（脚本交付时不便附带环境变量）

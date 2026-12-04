@@ -94,7 +94,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
     CMD curl -fsS http://127.0.0.1:9098/minidocs/api/portal/site -o /dev/null || exit 1
 
 # forward-headers-strategy 只能走启动参数：SERVER_FORWARD_HEADERS_STRATEGY 不是合法的
-# relaxed binding 名，挂在环境变量上会被静默忽略（DEPLOYMENT.md §7.1）
+# relaxed binding 名，挂在环境变量上会被静默忽略
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Duser.timezone=Asia/Shanghai", "-jar", "/app/app.jar"]
 CMD ["--server.forward-headers-strategy=framework"]
 

@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>v1 的两个门 {@code requireOwned} / {@code requireReadable} 已删除，判定统一经
  * {@link AccessService}。</p>
  *
- * @see <a href="https://github.com/cosolar/minidocs/blob/main/docs/USAGE.md">使用手册 · 权限模型</a>
+ * @see <a href="https://github.com/cosolar/minidocs/blob/main/docs/01-使用手册/03-开始使用/04-知识库与权限.md">使用手册 · 权限模型</a>
  */
 @DisplayName("权限层：v1 基线 → v2 落点")
 class PermissionBaselineTest extends MiniDocsTestBase {

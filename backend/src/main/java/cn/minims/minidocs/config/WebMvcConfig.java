@@ -160,8 +160,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
         boolean onClasspath = new ClassPathResource("static/index.html").exists();
         if (properties.externalFrontRoot().isEmpty() && !onClasspath) {
             log.warn("classpath:/static/ 下未找到前端产物（缺 index.html），页面将返回 404。"
-                    + "请在 front/ 执行 npm run build，产物会写入 src/main/resources/static，"
-                    + "并确保已重新构建后端（mvn compile / IDE Build）。");
+                    + "请在 front/ 执行 npm run build，再用 --minidocs.front-dir 指向 front/dist，"
+                    + "或把产物复制到 src/main/resources/static 后重新构建后端。");
         }
     }
 }

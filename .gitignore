@@ -46,8 +46,8 @@ Thumbs.db
 /AGENTS.md
 /.qoder/
 # 通用技能目录 .agent/ 不忽略：不绑定单一 AI 工具，随仓库分发
+/.agent/skills/minidocs-delivery
 
 # 容器部署：.env 是明文口令，data/ 是数据卷挂载点（文档、头像、日志、SQLite）
 /deploy/.env
 /deploy/data/
-minidocs-src.tar.gz

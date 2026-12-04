@@ -18,11 +18,11 @@
   <img src="https://img.shields.io/badge/Agent-Skill-6f42c1.svg" alt="Agent Skill">
 </p>
 
-## 📖 MiniDocs 是什么
-
 <p align="center">
   <img src="docs/assets/readme-cover.webp" alt="极简智库 MiniDocs：让 Markdown 成为你的知识门户" />
 </p>
+
+## 📖 MiniDocs 是什么
 
 MiniDocs 是一款开源知识分享服务平台打造的轻量化、高性能知识库，主打多知识库独立管理、树形文档架构、原生 Markdown 创作、精细化分类标签与权限管控能力。无需复杂部署，即可快速为个人博主、小型团队、工作室搭建专属结构化知识库，完美适配笔记归档、项目文档、教程手册、团队协作资料等各类内容场景。
 
@@ -129,7 +129,7 @@ docker run -d --name minidocs --restart unless-stopped \
 然后在「管理台 → 账号设置 → 访问令牌」新建一个读写令牌。
 
 完整的 SQLite / MySQL、反代、备份与升级见
-[部署指南](docs/使用手册/快速安装/使用%20Docker%20部署.md)。
+[部署指南](docs/01-使用手册/02-快速安装/01-使用%20Docker%20部署.md)。
 
 ## 🛠️ 手动安装 CLI
 
@@ -190,9 +190,9 @@ minidocs tree
 
 ## 📚 文档
 
-- [使用手册](docs/使用手册/写在前面.md) —— 注册登录、组织成员、写作、分享与权限模型
-- [部署指南](docs/使用手册/快速安装/使用%20Docker%20部署.md) —— Docker、MySQL、反代、备份与升级
-- [开发者指南](docs/开发者指南/写在前面.md) —— 本地启动、仓库地图、六条硬约定、测试与发版
+- [使用手册](docs/01-使用手册/01-写在前面.md) —— 注册登录、组织成员、写作、分享与权限模型
+- [部署指南](docs/01-使用手册/02-快速安装/01-使用%20Docker%20部署.md) —— Docker、MySQL、反代、备份与升级
+- [开发者指南](docs/02-开发者指南/01-写在前面.md) —— 本地启动、仓库地图、六条硬约定、测试与发版
 - [CLI 详细说明](cli/README.md) —— 命令、导入语义、JSON 输出与退出码
 
 ## 💻 开发

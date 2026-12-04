@@ -54,7 +54,7 @@ import static org.assertj.core.api.Assertions.tuple;
  *
  * <p>全部走服务层，不起 HTTP：判定与规则都在服务里，控制器只是形状。</p>
  *
- * @see <a href="https://github.com/cosolar/minidocs/blob/main/docs/USAGE.md">使用手册 · 权限模型</a>
+ * @see <a href="https://github.com/cosolar/minidocs/blob/main/docs/01-使用手册/03-开始使用/04-知识库与权限.md">使用手册 · 权限模型</a>
  */
 @DisplayName("M3 组织与成员")
 class OrgFlowTest extends MiniDocsTestBase {
