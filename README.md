@@ -49,14 +49,14 @@ MiniDocs 面向「自己维护一批文档、并且要把它分享出去」的�
 
 ```text
 请下载并安装
-https://github.com/cosolar/minidocs/releases/latest/download/minidocs-cli-skill.zip
+https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli-skill.zip
 到当前 AI Agent 宿主的用户级 skills 目录，仅安装当前宿主。技能包已自带 CLI，
 安装后运行 `node <技能目录>/cli/bin/minidocs-cli.js --version` 验证并报告安装路径；
 不要输出用户的完整访问令牌。
 ```
 
 > **国内下载慢？** 把链接换成 `https://ghproxy.net/` + 原 GitHub 链接：
-> `https://ghproxy.net/https://github.com/cosolar/minidocs/releases/latest/download/minidocs-cli-skill.zip`
+> `https://ghproxy.net/https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli-skill.zip`
 > 代理可用性会变，失效就换一个同类型代理。
 > 
 > 备注：国内github镜像代理：https://gh-proxy.com
@@ -136,14 +136,14 @@ docker run -d --name minidocs --restart unless-stopped \
 技能包已经自带 CLI，下面的全局安装只是为了在终端里直接敲 `minidocs`：
 
 ```bash
-npm i -g https://github.com/cosolar/minidocs/releases/latest/download/minidocs-cli.tgz
+npm i -g https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
 minidocs --version
 ```
 
 国内加速：
 
 ```bash
-npm i -g https://ghproxy.net/https://github.com/cosolar/minidocs/releases/latest/download/minidocs-cli.tgz
+npm i -g https://ghproxy.net/https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
 ```
 
 > 这个包从 GitHub Release 分发，不在 npm registry。升级时下载新 Release 重装，

@@ -31,14 +31,14 @@ node cli/bin/minidocs-cli.js --help
 cd cli && npm link
 
 # 从 GitHub Release 安装（命令名是 minidocs）
-npm i -g https://github.com/cosolar/minidocs/releases/latest/download/minidocs-cli.tgz
+npm i -g https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
 minidocs --version
 ```
 
 国内下载慢时，给 GitHub 链接加代理前缀：
 
 ```bash
-npm i -g https://ghproxy.net/https://github.com/cosolar/minidocs/releases/latest/download/minidocs-cli.tgz
+npm i -g https://ghproxy.net/https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
 ```
 
 > 这个包从 GitHub Release 分发，不在 npm registry；npm 上的同名包是另一个项目，
