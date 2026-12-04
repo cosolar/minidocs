@@ -1,6 +1,6 @@
 ---
 name: minidocs-cli
-description: 通过 HTTP API 操作 MiniDocs（极简智库）内容：创建知识库、建文件夹、新建/修改文档、上传图片、把本地目录或压缩包批量导入（迁移）到知识库并核对结果。当用户要求「把资料导入 MiniDocs」「迁移知识库」「批量建文档/目录」「整理知识库结构」时使用。
+description: 通过 HTTP API 操作 MiniDocs（极简智库）内容：创建知识库、建文件夹、新建/修改文档、上传图片、把本地目录或压缩包批量导入（迁移）到知识库并核对结果。用户提供线上地址与访问令牌即可授权操作。当用户要求「把资料导入 MiniDocs」「迁移知识库」「批量建文档/目录」「整理知识库结构」时使用。
 ---
 
 # MiniDocs 内容操作（Agent 版）
@@ -8,27 +8,65 @@ description: 通过 HTTP API 操作 MiniDocs（极简智库）内容：创建知
 只做一件事：用 HTTP 接口在 MiniDocs 里建库、建目录、写文档、批量导入。
 所有结论以接口实际返回为准，不要凭猜测拼路径或覆盖内容。
 
-## 0. 前置条件
+## 0. 凭据：先向用户要，之后记住复用
 
-需要两样东西，缺一样就问用户要，不要尝试绕过：
+MiniDocs 支持第三方授权：用户只要提供**线上地址**和**访问令牌**，agent 就能代其操作，
+不需要账号密码。
 
-1. **站点地址** `BASE`
-   - 官方镜像：`http://<服务器IP或域名>`（没有 `/minidocs` 前缀）
-   - 本地开发：`http://localhost:9098/minidocs`
-2. **访问令牌** `TOKEN`，形如 `mdt_xxx`
-   - 用户在「管理台 → 账号设置 → 访问令牌」新建，权限选**读写**；
-   - 令牌只在创建时显示一次，让用户自行保存，**不要写进仓库、日志或聊天记录**；
-   - 请求头统一：`Authorization: Bearer $TOKEN`。
+### 0.1 第一次使用：向用户要两样东西
 
-> 不要用用户名 + 密码走 `/api/auth/login`：登录需要人机验证票据（要按图点选），
+缺凭据时，直接把下面这段发给用户（不要自己猜地址或让用户贴密码）：
+
+> 请在「管理台 → 账号设置 → 访问令牌」新建一个令牌，权限选**读写**，
+> 然后把 **MiniDocs 的访问地址**和 **`mdt_` 开头的令牌**发给我。
+> 令牌只在创建时显示一次；如果已经建过，也可以继续用旧的。
+
+- 地址 `BASE`：官方镜像形如 `https://docs.example.com`（没有 `/minidocs`）；
+  本地开发是 `http://localhost:9098/minidocs`。
+- 令牌 `TOKEN`：形如 `mdt_xxx`，请求头 `Authorization: Bearer $TOKEN`。
+- 提醒用户：令牌等于账号的读写授权，可在同一页面随时吊销；不要发到公开群里。
+
+> 不要用用户名 + 密码走 `/api/auth/login`：登录需要人机验证票据（按图点选），
 > 连续输错还会切换到邮箱验证码。脚本操作一律用访问令牌。
-> 只读令牌对 POST/PUT/DELETE 一律 403。
 
-先确认服务可达：
+### 0.2 记住：存到用户目录，不进仓库
+
+拿到后写入本地配置文件（**不要放在项目目录或仓库里**）：
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/portal/site"   # 期望 200
+CONF="${MINIDOCS_CONF:-$HOME/.config/minidocs/config.json}"   # Windows 用 %APPDATA%\minidocs\config.json
+mkdir -p "$(dirname "$CONF")" && chmod 700 "$(dirname "$CONF")"
+printf '{"base":"%s","token":"%s"}\n' "$BASE" "$TOKEN" > "$CONF"
+chmod 600 "$CONF"
 ```
+
+优先级：环境变量 `MINIDOCS_BASE` / `MINIDOCS_TOKEN` > 配置文件。
+机器上没有 `jq` 时，直接读文件里的 JSON，或用 `python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['token'])" "$CONF"`。
+
+### 0.3 之后每次操作：先读配置再验证
+
+```bash
+CONF="${MINIDOCS_CONF:-$HOME/.config/minidocs/config.json}"
+BASE="${MINIDOCS_BASE:-$(jq -r .base "$CONF" 2>/dev/null)}"
+TOKEN="${MINIDOCS_TOKEN:-$(jq -r .token "$CONF" 2>/dev/null)}"
+
+# 200 = 可用；401 = 过期/被吊销/填错
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/me" -H "Authorization: Bearer $TOKEN"
+```
+
+- 返回 **200**：直接继续，不要每次都重新问用户；
+- 返回 **401 / 业务码 40100**：说明令牌已失效（过期、被吊销或地址换了）。
+  删除配置里的 `token` 字段并重新向用户要一个新令牌，不要反复重试；
+- 返回 **403**：令牌只有只读权限，做写操作前请用户换成读写令牌；
+- 连不上：先让用户确认地址与网络（`/api/portal/site` 应为 200）。
+
+组织（org）不要缓存，每次会话用 `GET /api/me` 重新取，账号可能被加入新组织。
+
+### 0.4 安全
+
+- 令牌只写本地配置文件（600 权限）或环境变量，**绝不写进仓库、脚本、日志、提交信息**；
+- 回复用户时不要回显完整令牌，最多显示 `mdt_xxxxxxxx…`；
+- 用户明确说「忘了这个授权」时，删除配置文件里的 token。
 
 ## 1. 确定组织（org）
 
