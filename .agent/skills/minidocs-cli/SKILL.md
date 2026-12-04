@@ -1,293 +1,326 @@
 ---
 name: minidocs-cli
-description: 通过 HTTP API 操作 MiniDocs（极简智库）内容：创建知识库、建文件夹、新建/修改文档、上传图片、把本地目录或压缩包批量导入（迁移）到知识库并核对结果。用户提供线上地址与访问令牌即可授权操作。当用户要求「把资料导入 MiniDocs」「迁移知识库」「批量建文档/目录」「整理知识库结构」时使用。
+description: 通过 minidocs 命令操作 MiniDocs（极简智库）：登录、建库与修改属性（名称/描述/标签/可见性/封面）、维护名单、建目录、读写文档、批量导入迁移、检索与核对。用户要求「把资料导入 MiniDocs」「迁移知识库」「批量建文档/目录」「改知识库封面/名称/标签」时使用；没有 CLI 时按文末 HTTP 兜底。
 ---
 
-# MiniDocs 内容操作（Agent 版）
+# MiniDocs CLI 智能助手
 
-只做一件事：用 HTTP 接口在 MiniDocs 里建库、建目录、写文档、批量导入。
-所有结论以接口实际返回为准，不要凭猜测拼路径或覆盖内容。
+用 MiniDocs 的命令行在知识库里建库、改属性、建目录、写文档、批量导入。
+**有 CLI 就用 CLI，不要手写 HTTP**：加锁、保存基线、URL 编码、分批、重试都已经固化成命令，
+手写 `curl` 最容易漏掉的正是这几步。
 
-## 0. 凭据：先向用户要，之后记住复用
+所有结论以命令返回为准；不要凭猜测拼路径、覆盖内容或跳过确认。
 
-MiniDocs 支持第三方授权：用户只要提供**线上地址**和**访问令牌**，agent 就能代其操作，
-不需要账号密码。
+## 0. 先确认 CLI 可用
 
-### 0.1 第一次使用：向用户要两样东西
+CLI 随技能一起分发，但路径取决于拿到的形态，先确认再用：
 
-缺凭据时，直接把下面这段发给用户（不要自己猜地址或让用户贴密码）：
+```bash
+# 仓库检出：CLI 在仓库根的 cli/
+node cli/bin/minidocs-cli.js --version
+
+# 安装后的技能包：CLI 在技能目录的 cli/
+node <技能目录>/cli/bin/minidocs-cli.js --version
+
+# 或者已经全局安装
+minidocs --version
+```
+
+- 下文统一写 `minidocs`；没有全局命令时，按上面的实际路径替换。
+- 仓库里的 `.agent/skills/minidocs-cli/` 只有本文件，**没有** `cli/` 子目录；
+  不要拼 `<技能目录>/cli/...` 去跑，会报 `MODULE_NOT_FOUND`。
+- 先跑一次 `--help`，确认当前版本有要用的命令。老版本没有 `kb update` / `kb cover` 时，
+  用 `api` 命令调对应接口，不要自己拼一套加锁流程。
+- Node.js ≥ 18.17，零依赖。**不要为了跑 CLI 去 npm 安装 `minidocs-cli`**：
+  npm 上的同名包是另一个项目；全局安装只认 GitHub Release 的 tgz。
+- 仓库开发时才 `cd cli && npm link`，普通使用直接用仓库根或技能包自带的 CLI。
+
+## 1. 凭据：向用户要一次，之后复用
+
+MiniDocs 用访问令牌授权，不需要账号密码。缺凭据时把下面这段发给用户：
 
 > 请在「管理台 → 账号设置 → 访问令牌」新建一个令牌，权限选**读写**，
 > 然后把 **MiniDocs 的访问地址**和 **`mdt_` 开头的令牌**发给我。
-> 令牌只在创建时显示一次；如果已经建过，也可以继续用旧的。
+> 令牌只在创建时显示一次；已经建过可以继续用旧的。
 
-- 地址 `BASE`：官方镜像形如 `https://docs.example.com`（没有 `/minidocs`）；
-  本地开发是 `http://localhost:9098/minidocs`。
-- 令牌 `TOKEN`：形如 `mdt_xxx`，请求头 `Authorization: Bearer $TOKEN`。
-- 提醒用户：令牌等于账号的读写授权，可在同一页面随时吊销；不要发到公开群里。
+- 地址：官方镜像形如 `https://docs.example.com`（没有 `/minidocs`）；
+  本地开发是 `http://localhost:9098/minidocs`，**要带 `/minidocs`**。
+- 令牌：`mdt_xxx`，CLI 会放进 `Authorization: Bearer`，不要让用户贴密码。
+- 提醒用户：令牌等于账号读写授权，可随时吊销，不要发到公开群。
 
-> 不要用用户名 + 密码走 `/api/auth/login`：登录需要人机验证票据（按图点选），
-> 连续输错还会切换到邮箱验证码。脚本操作一律用访问令牌。
-
-### 0.2 记住：存到用户目录，不进仓库
-
-拿到后写入本地配置文件（**不要放在项目目录或仓库里**）：
+保存并验证：
 
 ```bash
-CONF="${MINIDOCS_CONF:-$HOME/.config/minidocs/config.json}"   # Windows 用 %APPDATA%\minidocs\config.json
-mkdir -p "$(dirname "$CONF")" && chmod 700 "$(dirname "$CONF")"
-printf '{"base":"%s","token":"%s"}\n' "$BASE" "$TOKEN" > "$CONF"
-chmod 600 "$CONF"
+minidocs login --base https://docs.example.com --token mdt_xxx --org u-admin
+minidocs whoami
 ```
 
-优先级：环境变量 `MINIDOCS_BASE` / `MINIDOCS_TOKEN` > 配置文件。
-机器上没有 `jq` 时，直接读文件里的 JSON，或用 `python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['token'])" "$CONF"`。
+- 配置默认在 `%APPDATA%\minidocs\config.json`（Windows）或
+  `~/.config/minidocs/config.json`；`MINIDOCS_CONF` 可改路径。
+- 优先级：命令行参数 > 环境变量（`MINIDOCS_BASE` / `MINIDOCS_TOKEN` /
+  `MINIDOCS_ORG` / `MINIDOCS_KB`）> 配置文件。
+- **不要手写配置文件**，`login` 会处理权限（POSIX 600）与字段。
+- `whoami` 返回 401 / 退出码 3：令牌过期或被吊销，删掉旧令牌后重新向用户要，
+  不要反复重试。
+- 回复里只显示令牌前缀（`mdt_xxxx…`），不要回显完整令牌。
 
-### 0.3 之后每次操作：先读配置再验证
+## 2. 组织与知识库
 
 ```bash
-CONF="${MINIDOCS_CONF:-$HOME/.config/minidocs/config.json}"
-BASE="${MINIDOCS_BASE:-$(jq -r .base "$CONF" 2>/dev/null)}"
-TOKEN="${MINIDOCS_TOKEN:-$(jq -r .token "$CONF" 2>/dev/null)}"
+minidocs org list                 # 我加入的组织（* 为默认）
+minidocs org members              # 成员与 userId（给维护名单用）
+minidocs org use u-admin          # 记住默认组织；换组织会清掉默认库
 
-# 200 = 可用；401 = 过期/被吊销/填错
-curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/me" -H "Authorization: Bearer $TOKEN"
+minidocs kb list                  # 当前组织的库
+minidocs kb show [slug]           # 库详情；省略 slug 用默认库
+minidocs kb use <slug>            # 记住默认库
 ```
 
-- 返回 **200**：直接继续，不要每次都重新问用户；
-- 返回 **401 / 业务码 40100**：说明令牌已失效（过期、被吊销或地址换了）。
-  删除配置里的 `token` 字段并重新向用户要一个新令牌，不要反复重试；
-- 返回 **403**：令牌只有只读权限，做写操作前请用户换成读写令牌；
-- 连不上：先让用户确认地址与网络（`/api/portal/site` 应为 200）。
+- `{org}` 是**组织 slug**（个人组织常形如 `u-admin`），不是用户名。
+- 所有命令都可以用 `--org` / `--kb` 临时覆盖默认值。
+- slug 可能是中文；**传原文**，CLI 会做百分号编码，不要自己编码两遍。
+- 越权与不存在都返回 404，不要据此猜资源是否存在。
 
-组织（org）不要缓存，每次会话用 `GET /api/me` 重新取，账号可能被加入新组织。
-
-### 0.4 安全
-
-- 令牌只写本地配置文件（600 权限）或环境变量，**绝不写进仓库、脚本、日志、提交信息**；
-- 回复用户时不要回显完整令牌，最多显示 `mdt_xxxxxxxx…`；
-- 用户明确说「忘了这个授权」时，删除配置文件里的 token。
-
-## 1. 确定组织（org）
-
-路径里的 `{org}` 是**组织 slug**，不是用户名。取当前账号的组织：
+## 3. 建库与改属性
 
 ```bash
-curl -s "$BASE/api/me" -H "Authorization: Bearer $TOKEN"
-```
-
-返回 `data.tenants[].slug`（个人组织通常形如 `u-admin`）。之后所有内容操作都在
-`$BASE/api/console/$ORG/...` 下；不是该组织成员会得到 404。
-
-## 2. 创建知识库
-
-```bash
-curl -s -X POST "$BASE/api/console/$ORG/kbs" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"name":"产品手册","visibility":"private","description":"迁移测试","sourceType":"local"}'
+minidocs kb create 产品手册 --visibility org --description "对外文档" --tags 手册,产品 --use
 ```
 
 - `visibility`：`public`（门户可见）/ `org`（组织内）/ `private`（仅自己与授权成员）。
-- 返回 `data.slug`，后续路径都用这个 slug。
-- **slug 由 name 生成**：name 含中文时 slug 也会带中文，URL 里必须百分号编码。
-  想省事就让用户用英文/拼音建库名。
-- 同名库会得到 `40900 ALREADY_EXISTS`。
+- 中文库名的 slug 也带中文；CLI 会自动编码。
+- 同名库**不会报错**：服务端会自动给 slug 加后缀（第二个叫 `产品手册-2`）。建库前先
+  `kb list` 看有没有重名，别指望 409 帮你挡住重复库。
 
-常用查询：
-
-```bash
-curl -s "$BASE/api/console/$ORG/kbs?page=1&size=50" -H "Authorization: Bearer $TOKEN"   # 列表
-curl -s "$BASE/api/console/$ORG/kbs/$KB"            -H "Authorization: Bearer $TOKEN"   # 详情
-curl -s "$BASE/api/console/$ORG/kbs/$KB/tree"       -H "Authorization: Bearer $TOKEN"   # 目录树
-```
-
-## 3. 建文件夹与文档
-
-**文件夹**（父目录会自动创建；已存在返回 `40901`）：
+建完之后改属性：
 
 ```bash
-curl -s -X POST "$BASE/api/console/$ORG/kbs/$KB/dir" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"path":"迁移/指南"}'
+minidocs kb update --name 新产品手册
+minidocs kb update --description "新的描述" --tags 手册,对外
+minidocs kb update --clear-description --clear-tags     # 清空
+minidocs kb update --visibility org
+minidocs kb update --tags 手册,对外 --dry-run            # 只预览，不发写请求
 ```
 
-**新建文档**（路径相对知识库根、带 `.md`；扩展名可省略、服务端会补；
-父目录不存在会自动建；内容为空时默认写入 `# 文件名`）：
+- `kb update` **只发送明确给出的字段**，不会把没提到的属性清空。
+- 清空描述/标签必须用 `--clear-description` / `--clear-tags`，不要依赖空字符串
+  （不同 shell 可能把空参数吞掉）。
+- 改可见性需要 `KB_SET_VISIBILITY` 权限；只读令牌会得到 403 / 退出码 4。
+
+封面：
 
 ```bash
-curl -s -X POST "$BASE/api/console/$ORG/kbs/$KB/doc" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"path":"迁移/指南/入门.md","content":"# 入门\n\n正文"}'
+minidocs kb cover set ./cover.png              # 本地图片：上传
+minidocs kb cover set https://example.com/a.png # 外链：只允许 http/https
+minidocs kb cover show
+minidocs kb cover clear
 ```
 
-**修改已有文档必须按四步走**（直接 PUT 会 403）：
+- 不要用 `kb update` 或 `api` 直接改 `coverUrl`：上传/清空接口会同时删除旧的本地封面文件，
+  绕过它们会在 `platform/covers` 下留孤儿文件。
+- 封面走 `KB_EDIT_META` 权限；大小上限默认 2MB。
+
+维护档位与名单：
 
 ```bash
-P=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" '迁移/指南/入门.md')
+minidocs kb maintain owner_only      # 仅创建者/组织管理员
+minidocs kb maintain members         # 名单里的 editor 也能维护
+minidocs kb maintain org_all         # 组织内所有成员都能维护
 
-# 1) 加锁（60 秒有效；长任务中途再 POST 一次即续期）
-curl -s -X POST "$BASE/api/console/$ORG/kbs/$KB/lock?path=$P" -H "Authorization: Bearer $TOKEN"
-
-# 2) 读取原文，记下 size 与 modifiedAt 作为保存基线
-curl -s "$BASE/api/console/$ORG/kbs/$KB/doc?path=$P" -H "Authorization: Bearer $TOKEN"
-
-# 3) 保存：baseSize / baseMtime 必须原样使用第 2 步返回的值
-curl -s -X PUT "$BASE/api/console/$ORG/kbs/$KB/doc" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"path":"迁移/指南/入门.md","content":"# 入门\n\n新正文","baseSize":123,"baseMtime":"2026-12-04T08:28:49.8503962"}'
-
-# 4) 释放锁
-curl -s -X DELETE "$BASE/api/console/$ORG/kbs/$KB/lock?path=$P" -H "Authorization: Bearer $TOKEN"
+minidocs kb member list
+minidocs kb member add zhangsan --role editor   # editor / viewer
+minidocs kb member remove zhangsan
 ```
 
-其它文档操作：
+- 成员可以传用户名、昵称或 userId；CLI 用组织成员表解析，重名会要求改用 ID。
+- 名单只能授给**本组织成员**；先把人加入组织，再授权。
+- 名单是加法：不会削减组织管理员与创建者的权限。
 
-| 操作 | 请求 |
-| --- | --- |
-| 重命名 | `POST .../doc/rename`，`{"path":"a/b.md","name":"新名字"}` |
-| 移动 | `POST .../doc/move`，`{"path":"a/b.md","targetDir":"x/y"}` |
-| 删除 | `DELETE .../doc?path=<编码后的路径>`（目录会连带内容） |
-| 批量删除 | `POST .../doc/batch-delete`，`{"paths":["a.md","b/"]}` |
-| 强制重扫磁盘 | `POST .../tree/refresh`（走 API 的增删改会自动失效缓存，一般不用） |
-
-## 4. 批量导入 / 迁移（重点）
-
-一个接口同时收 Markdown、图片和 zip：
-
-```
-POST $BASE/api/console/$ORG/kbs/$KB/import     （multipart/form-data）
-字段：
-  files      必填，可多个；支持 .md、图片、.zip
-  targetDir  可选，导入到知识库的哪个子目录（不存在会自动建）
-  paths      可选，JSON 数组，与 files 同序；用来还原每个文件原本所在的子目录
-```
-
-**语义（务必先跟用户说清）**：
-
-- zip 就是**普通解压**：压缩包里是什么结构，库里就长什么结构，**最外层目录也保留**；
-- 同名文件直接覆盖，不提示；
-- 自动跳过 `.git`、`node_modules`、`.minidocs.json` 等系统条目；
-- 导入后自动刷新目录树缓存，不需要再手动 refresh；
-- 上限：单次 5000 个条目、压缩包 50MB、解压后 200MB；单个 Markdown 2MB、单张图片 20MB；
-  目录层级最深 6 层；
-- 返回 `data.imported / skipped / failed / messages`，`failed > 0` 要逐条看 `messages`。
-
-### 4.1 效率与稳定性（批量迁移必读）
-
-**批量能力**：`/import` 本身就是批量接口，一次请求可以传多个 `.md`、多张图片、多个 zip。
-迁移成千上万篇文档时，**永远走这个接口**，不要用「建文档 → 加锁 → 保存」逐篇循环 ——
-后者每篇 3~4 个请求，慢且容易在中途失败。
-
-**分批策略**（避免一次触发上限、也便于失败重试）：
-
-| 项目 | 建议值 |
-| --- | --- |
-| 单批条目 | ≤ 2000 个文件（硬上限 5000） |
-| 单批压缩包 | ≤ 30MB（硬上限 50MB） |
-| 单批解压后 | ≤ 150MB（硬上限 200MB） |
-| 目录层级 | ≤ 6 层 |
-| 并发 | 同一个知识库同时只跑 1 个导入；不同知识库可以并行 |
-
-超过就按顶层目录切开，分多次导入；每次导完先核对，再导下一批。
-
-**调用时**：
-
-- 请求超时给足：`curl --max-time 600`（或 HTTP 客户端 10 分钟），大包解压需要时间；
-- 不要重试 4xx：400/403/404/413 重试也不会成功，按错误码修正输入；
-- 网络错误 / 5xx / 429 才重试，退避 5s、15s、30s，最多 3 次；
-- 429 等满 60 秒再试，不要密集重试。
-
-**失败与部分写入**：
-
-- 单文件失败不会让整批失败，会出现在 `messages` 里；按失败清单重新打包这几篇再导即可
-  （同名覆盖，重导是幂等的）；
-- 如果整批因超限（413）中断，**已写盘的文件不会回滚**。重试前先 `GET .../tree` 看已经进去了多少，
-  再补齐剩余部分，不要盲目重导全量；
-- 导入完成后用 `GET .../tree` 核对数量与层级，再抽查 1~2 篇 `GET .../doc` 看正文是否完整。
-
-**需要更大批量**：由站点管理员调整 `minidocs.import-max-files`、`minidocs.import-max-size`、
-`minidocs.import-max-uncompressed-size` 以及 Spring multipart 上限；agent 不要自行改配置。
-
-**迁移整棵目录**（先打包再上传，保留外层目录）：
+删除知识库（不可恢复）：
 
 ```bash
-# Linux / macOS
-cd /path/to/资料
-zip -r /tmp/pack.zip 我的资料
-
-curl -sS -X POST "$BASE/api/console/$ORG/kbs/$KB/import" \
-  -H "Authorization: Bearer $TOKEN" \
-  -F "files=@/tmp/pack.zip" \
-  -F "targetDir=迁移"
+minidocs kb rm <slug> --dry-run
+minidocs kb rm <slug> --yes
 ```
 
-```powershell
-# Windows PowerShell
-Compress-Archive -Path '.\我的资料' -DestinationPath '.\pack.zip' -Force
-curl.exe -sS -X POST "$BASE/api/console/$ORG/kbs/$KB/import" `
-  -H "Authorization: Bearer $TOKEN" `
-  -F "files=@pack.zip" -F "targetDir=迁移"
-```
-
-**单文件或少量文件**（上传多个文件时用 `paths` 指定各自子目录）：
+## 4. 目录与文档
 
 ```bash
-curl -sS -X POST "$BASE/api/console/$ORG/kbs/$KB/import" \
-  -H "Authorization: Bearer $TOKEN" \
-  -F 'files=@./a.md' -F 'files=@./b.md' \
-  -F 'paths=["指南","指南/进阶"]' \
-  -F "targetDir=迁移"
+minidocs tree [--depth 2]         # 目录树
+minidocs tree --refresh           # 外部改动（Git 拉取、手工拷文件）后重建缓存
+minidocs doc mkdir 指南/入门       # 建目录，父级自动补；已存在视作成功
+minidocs doc new 指南/入门/安装.md --content "# 安装"
+minidocs doc get 指南/入门/安装.md                 # 打到 stdout
+minidocs doc get 指南/入门/安装.md --out ./安装.md  # 落本地文件
+minidocs doc get 指南/入门/安装.md --meta           # 只看大小/更新时间
 ```
 
-**迁移前先整理源目录**：
-
-1. 去掉 `.git`、`node_modules`、临时文件、隐藏的系统文件；
-2. 单张超过 20MB 的图片先压缩，否则会在 `messages` 里报失败；
-3. 先导一个含 2~3 个文件的小目录，用第 5 步核对结构，再导全量；
-4. 源系统（Notion / Obsidian / 语雀）导出的内部链接不会自动改写，导入后按需修正。
-
-## 5. 导入后核对
+改已有文档：
 
 ```bash
-curl -s "$BASE/api/console/$ORG/kbs/$KB/tree" -H "Authorization: Bearer $TOKEN"
+minidocs doc put 指南/入门/安装.md --file ./安装.md
+cat 安装.md | minidocs doc put 指南/入门/安装.md --stdin
+minidocs doc put 指南/入门/安装.md --file ./安装.md --create   # 不存在时新建
 ```
 
-逐项确认：目录层级、文件名、文档数量是否符合预期；抽查一篇原文：
+- `doc put` 内部完成：读一次判断是否变化 → 加锁 → 重新读基线 → 按 `baseSize/baseMtime`
+  保存 → 释放锁（异常也会释放）。
+- 内容没变会直接跳过；确定要重写时加 `--force`。
+- 基线过期返回 412 / 退出码 7：**重新执行即可，不要强推旧内容**。
+- 目录不存在时先 `doc mkdir`，或用 `doc put --create` 让服务端补父级。
+
+删除、移动、重命名：
 
 ```bash
-curl -s "$BASE/api/console/$ORG/kbs/$KB/doc?path=<编码后的路径>" \
-  -H "Authorization: Bearer $TOKEN"
+minidocs doc rm 旧目录 --dry-run          # 先看影响范围
+minidocs doc rm 旧目录 --yes              # 目录会连同其下内容一起删
+minidocs doc rm a.md b.md --yes           # 多项走批量接口（≤200）
+minidocs doc mv 指南/安装.md --to 归档 --mkdir
+minidocs doc rename 指南/安装.md --name 部署
+```
+
+锁诊断：
+
+```bash
+minidocs doc lock 指南/安装.md    # 谁占着、何时过期
+minidocs doc unlock 指南/安装.md  # 持有者本人或库管理员强制释放
+```
+
+- 遇到 409 / 40902（被锁）先 `doc lock` 看持有者，等锁过期（默认 60 秒）或让持有人释放；
+  不要绕过锁直接 PUT。
+- `doc unlock` 会打断别人正在进行的编辑，只在确认对方已放弃时使用。
+
+## 5. 批量导入 / 迁移
+
+```bash
+minidocs import ./资料 --target 迁移 --dry-run
+minidocs import ./资料 --target 迁移
+minidocs import ./资料 --target 迁移 --flatten   # 不保留「资料」这层
+minidocs import ./a.zip ./b.zip --target 迁移
+```
+
+语义（先跟用户说清）：
+
+- **目录默认保留最外层目录名**，与「把目录打成 zip 再上传」一致：
+  `import ./资料 --target 迁移` → `迁移/资料/...`；`--flatten` 则直接铺进 `迁移/`。
+- `.zip` 原样上传，由服务端解压，压缩包内部结构原样保留；目录里夹着的 zip 不会自动展开，
+  会出现在跳过清单里，需要时作为单独参数传。
+- 同名文件直接覆盖，不提示；重导是幂等的。
+- 目录导入在本地只收 `.md` / `.markdown` / 图片；`.git`、`node_modules`、隐藏文件、
+  不支持的类型会跳过并列出原因。
+- 默认每批 **500 个 / 30MB**；`--batch-size`、`--max-bytes` 可调。
+  服务端硬上限默认 5000 条 / 50MB / 解压后 200MB，目录层级 6 层。
+- 网络错误、429、5xx 自动退避（5s / 15s / 30s，默认 3 次）；4xx 不重试。
+  `--retries` 可改重试次数。
+- 有失败时退出码 10，`--json` 里带失败清单；单文件失败不会让整批失败。
+- 整批因 413 中断时，**已写盘的文件不会回滚**。先 `tree` 看已经进去多少，再补剩余，
+  不要盲目重导全量。
+
+迁移前：
+
+1. 先 `--dry-run` 看文件数、体积、批次数和跳过项，不发写请求；
+2. 去掉 `.git`、`node_modules`、临时文件；单张超过 20MB 的图片先压缩；
+3. 先导一个 2~3 个文件的小目录，`tree` 核对结构，再导全量；
+4. 源系统（Notion / Obsidian / 语雀）的内部链接不会自动改写，导入后按需修正。
+
+导入后核对：
+
+```bash
+minidocs tree --depth 5
+minidocs doc get 迁移/资料/入门.md --meta
+minidocs doc get 迁移/资料/入门.md | head -40
 ```
 
 ## 6. 图片
 
-- 单独上传：`POST .../upload`，multipart 字段 `file`，返回 `data.path`，形如 `assets/xxx.png`；
-- 图片落在知识库根的 `assets/` 下：根目录文档直接写 `![](assets/xxx.png)`；
-  子目录文档按相对路径写 `![](../assets/xxx.png)`（嵌套更深就多加 `../`）；
-- 更省事的方式是把图片和 Markdown 一起打进 zip 导入，相对路径原样保留。
+```bash
+minidocs asset upload ./cover.png --doc 指南/安装.md
+```
 
-## 7. 错误速查
+- 返回可直接粘贴的 Markdown；图片落在知识库根的 `assets/` 下。
+- 根目录文档写 `![](assets/xxx.png)`；子目录文档按相对路径写 `![](../assets/xxx.png)`，
+  嵌套更深就多加 `../`；`--doc` 会让 CLI 自动算好前缀。
+- 图片和 Markdown 一起打包导入时，相对路径原样保留，通常更省事。
 
-统一响应 `{"code":0,"message":"ok","data":...}`；`code != 0` 即失败。
+## 7. 检索
 
-| code | 含义 | 处理 |
-| --- | --- | --- |
-| 40000 | 参数不合法（路径为空、名称非法） | 检查 path/name，不要以 `/` 开头 |
-| 40100 | 未登录或令牌无效 | 让用户重新提供 `mdt_` 令牌 |
-| 40300 | 无权限（含只读令牌做写操作） | 换读写令牌，或让库管理员授权 |
-| 40301 | 账号被停用 | 联系管理员 |
-| 40400 | 不存在，或你不是该组织成员 | 核对 org / slug / path；越权一律 404 |
-| 40900 | 同名资源已存在 | 换名字，不要重复建 |
-| 40901 | 目标文件/目录已存在 | 改用保存流程或换路径 |
-| 40902 | 文档被他人加锁 | 等锁过期（60 秒）或让持有人释放 |
-| 41200 | 保存基线过期（文件已被改动） | 重新读取、重新加锁后再写，**不要强推旧内容** |
-| 41300 | 文件过大 | 压缩图片或拆分导入 |
-| 429xx | 触发限流 | 等 60 秒再试 |
-| 50000 | 服务端异常 | 记录请求与时间，交给维护者 |
+```bash
+minidocs search 安装 --kb 产品手册
+minidocs search 安装 --page 2 --size 50
+```
 
-## 8. 红线
+**限制**：`/api/search` 当前按**门户可见范围**执行，带 `mdt_` 令牌也不会扩大范围，
+未发布知识库的文档不会出现在结果里。定位这类库请用 `tree` + `doc get`。
+CLI 在零结果时也会打印这条提示。
 
-- 删除、覆盖前先向用户确认；`targetDir` 选错会把内容铺到错误位置。
-- 不要在命令、日志、提交里出现 `mdt_` 令牌或用户密码；令牌只放环境变量。
+## 8. 输出与退出码
+
+- 默认输出给人看；`--json` 输出单份 JSON：`{ok, command, data}` 或
+  `{ok:false, command, error:{message, exitCode, apiCode, httpStatus, hint}}`。
+- 脚本/agent 判断成功与否**看退出码**，不要只 grep 文本。
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 成功 |
+| 1 | 未分类错误 |
+| 2 | 参数/路径不合法 |
+| 3 | 未认证、令牌无效或过期 |
+| 4 | 无权限（含只读令牌做写操作） |
+| 5 | 不存在（越权也是 404） |
+| 6 | 冲突（同名、被锁） |
+| 7 | 保存基线过期 |
+| 8 | 内容过大 |
+| 9 | 网络或服务端错误 |
+| 10 | 导入部分失败 |
+
+常见业务码：`40000` 参数不合法、`40100` 令牌无效、`40300` 无权限、`40400` 不存在、
+`40900/40901` 已存在、`40902` 被锁、`41200` 基线过期、`41300` 过大、`429xx` 限流、
+`50000` 服务端异常。
+
+## 9. 无 CLI 时的 HTTP 兜底
+
+只有在 CLI 不可用、或要调 CLI 还没封装的接口时才走 HTTP。先确认版本，不要因为一条命令失败
+就退回手写全套流程。
+
+```bash
+curl -s "$BASE/api/me" -H "Authorization: Bearer $TOKEN"   # 验证令牌 + 取组织
+```
+
+修改文档仍是四步，少一步就会 403/412：
+
+```bash
+P=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" '迁移/入门.md')
+
+curl -s -X POST "$BASE/api/console/$ORG/kbs/$KB/lock?path=$P" -H "Authorization: Bearer $TOKEN"
+curl -s "$BASE/api/console/$ORG/kbs/$KB/doc?path=$P" -H "Authorization: Bearer $TOKEN"
+# 记下返回的 size 与 modifiedAt，原样作为 baseSize / baseMtime
+curl -s -X PUT "$BASE/api/console/$ORG/kbs/$KB/doc" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"path":"迁移/入门.md","content":"...","baseSize":123,"baseMtime":"2026-12-04T08:28:49.8503962"}'
+curl -s -X DELETE "$BASE/api/console/$ORG/kbs/$KB/lock?path=$P" -H "Authorization: Bearer $TOKEN"
+```
+
+导入接口：
+
+```
+POST $BASE/api/console/$ORG/kbs/$KB/import     （multipart/form-data）
+  files      必填，可多个；.md / 图片 / .zip
+  targetDir  可选，导入到哪个子目录（不存在会自动建）
+  paths      可选，JSON 数组，与 files 同序；元素是文件相对路径
+```
+
+拿不准某个接口时，先用 CLI 的 `api` 探路（它只发请求，不替你加锁）：
+
+```bash
+minidocs api GET "/api/console/$ORG/kbs/$KB/tree"
+minidocs api PUT "/api/console/$ORG/kbs/$KB" --data '{"description":"新描述"}'
+```
+
+## 10. 红线
+
+- 删除、覆盖、强制解锁前先确认；先 `--dry-run` 看范围，再 `--yes`。
+- 令牌只放配置文件或环境变量，**绝不写进仓库、脚本、日志、提交信息或回复正文**。
 - 迁移只读源目录，不要改动或删除用户的原始资料。
-- 大批量导入前先小批量试跑，并保留失败清单。
+- 不自行修改服务端配置与上限；需要更大批量时让站点管理员调整。
+- 不发布、不分享、不改站点治理配置——CLI 没有这些命令，需要时让用户在控制台操作。
+- 412 不重试旧内容；409/40902 不绕过锁；4xx 不盲目重试。
