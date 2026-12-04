@@ -1,5 +1,5 @@
 ---
-name: minidocs-kb-ops
+name: minidocs-cli
 description: 通过 HTTP API 操作 MiniDocs（极简智库）内容：创建知识库、建文件夹、新建/修改文档、上传图片、把本地目录或压缩包批量导入（迁移）到知识库并核对结果。当用户要求「把资料导入 MiniDocs」「迁移知识库」「批量建文档/目录」「整理知识库结构」时使用。
 ---
 
