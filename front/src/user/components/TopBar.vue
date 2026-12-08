@@ -7,6 +7,7 @@ import { useSearchPanel } from '@/user/composables/useSearchPanel'
 import { useSettingsStore } from '@/shared/stores/settings'
 import { useSiteStore } from '@/shared/stores/site'
 import { appHref } from '@/shared/appBase'
+import { PROJECT_REPO } from '@/shared/brand'
 
 /**
  * 门户与阅读页顶栏。
@@ -138,6 +139,18 @@ async function logout() {
         >
           <Icon :name="isDark ? 'sun' : 'moon'" :size="17" />
         </button>
+
+        <!-- 开源仓库：纯导航，用 a 而不是 button，保留新标签页与「复制链接地址」等原生行为 -->
+        <a
+          class="md-icon-btn"
+          :href="PROJECT_REPO"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="查看项目主页"
+          aria-label="查看项目主页"
+        >
+          <Icon name="github" :size="17" />
+        </a>
 
         <template v-if="!session.loggedIn">
           <!-- 注册开关的真值在后端，这里不预判：关着时后端那句 403 文案会直接显示出来 -->

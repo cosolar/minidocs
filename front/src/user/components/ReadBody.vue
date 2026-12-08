@@ -663,6 +663,18 @@ function routerTo(link?: string) {
         >
           <Icon name="list" :size="16" />
         </button>
+        <!--
+          访问量：该库累计 PV（整库 + 单篇分享合并口径），由后端随正文一起下发。
+          纯展示、不可点，所以做成中性胶囊而不是图标按钮；放在动作区最右，
+          作为这一行信息的收尾，不挡在「能做什么」的按钮中间。
+        -->
+        <span
+          v-if="view.views != null"
+          class="md-reading__views"
+          :title="`累计访问 ${view.views.toLocaleString('zh-CN')} 次`"
+        >
+          <Icon name="eye" :size="15" />{{ view.views.toLocaleString('zh-CN') }}
+        </span>
       </div>
     </div>
 

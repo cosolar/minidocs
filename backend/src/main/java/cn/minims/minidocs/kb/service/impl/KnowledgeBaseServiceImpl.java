@@ -216,6 +216,13 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
     }
 
     @Override
+    public long viewCount(Long kbId) {
+        List<Share> shares = shareMapper.selectList(Wrappers.<Share>lambdaQuery()
+                .eq(Share::getKbId, kbId));
+        return shares.stream().mapToLong(s -> s.getViews() == null ? 0L : s.getViews()).sum();
+    }
+
+    @Override
     public PortalStatsVO portalStats(Long viewerId) {
         // 与列表同一份可见集：卡片上的「知识库总数 / 共享 / 加密」必须等于下面列得出的条数，
         // 否则用户看到「总数 2、列表 1 个」会先怀疑产品坏了

@@ -151,12 +151,19 @@ public class PortalApiController {
         // 游客与无自身读权的成员走的是分享门，才算。未发布（无 share 行）自然不记。
         // 且只有整页加载（visit=1）才记：站内切换文档不带这个标记，浏览量不会跟着翻文档跳。
         // 记账放在正文构建之后：地址打错、内容已删除的 404 不算浏览。
+        long views = knowledgeBaseService.viewCount(kb.getId());
         if (!target.byOwnRead() && visit) {
             Share published = publicationSupport.find(kb.getId());
-            if (published != null) {
-                shareService.recordView(published, AccessLogFilter.clientIp(request), request.getHeader("User-Agent"));
+            if (published != null && shareService.recordView(published,
+                    AccessLogFilter.clientIp(request), request.getHeader("User-Agent"))) {
+                /*
+                 * 本次整页访问已记进库：展示值补上这一笔，与分享页「先展示、再 +1」一致。
+                 * recordView 返回 false 时（同一访客当天已计过）不补，避免数字虚高。
+                 */
+                views += 1;
             }
         }
+        view.setViews(views);
         view.setLoggedIn(user != null);
         // 用库所属组织的规范 slug：从旧别名地址打开时，页面里的「进入工作区」与分享链接也不能继续带旧值
         view.setOrgSlug(target.orgSlug());

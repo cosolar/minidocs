@@ -167,6 +167,45 @@ class ApiTokenFlowTest extends MiniDocsTestBase {
     }
 
     @Nested
+    @DisplayName("删除失效记录")
+    class Purge {
+
+        @Test
+        @DisplayName("已吊销的令牌可以删除记录")
+        void revokedTokenCanBePurged() {
+            issue("read");
+            Long id = apiTokenService.list(alice.getId()).get(0).id();
+            apiTokenService.revoke(alice.getId(), id);
+
+            apiTokenService.purge(alice.getId(), id);
+
+            assertThat(apiTokenService.list(alice.getId())).isEmpty();
+        }
+
+        @Test
+        @DisplayName("仍在生效的令牌不能直接删除")
+        void activeTokenCannotBePurged() {
+            issue("read");
+            Long id = apiTokenService.list(alice.getId()).get(0).id();
+
+            expectError(ErrorCode.PARAM_INVALID, () -> apiTokenService.purge(alice.getId(), id));
+            assertThat(apiTokenService.list(alice.getId())).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("不能删除别人的令牌记录")
+        void cannotPurgeOthersToken() {
+            User bob = saveUser("bob", "鲍勃", User.ROLE_USER);
+            apiTokenService.create(bob.getId(), new ApiTokenDtos.CreateRequest("鲍勃的应用", "read", null));
+            Long id = apiTokenService.list(bob.getId()).get(0).id();
+            apiTokenService.revoke(bob.getId(), id);
+
+            expectError(ErrorCode.NOT_FOUND, () -> apiTokenService.purge(alice.getId(), id));
+            assertThat(apiTokenService.list(bob.getId())).hasSize(1);
+        }
+    }
+
+    @Nested
     @DisplayName("权限边界")
     class Boundaries {
 

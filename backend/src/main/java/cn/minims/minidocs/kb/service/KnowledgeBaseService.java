@@ -50,6 +50,13 @@ public interface KnowledgeBaseService extends IService<KnowledgeBase> {
     /** @param viewerId 当前访客 id；null = 未登录，统计口径与门户列表一致 */
     PortalStatsVO portalStats(Long viewerId);
 
+    /**
+     * 某知识库的累计访问量：该库所有分享（整库 / 单篇）的 PV 之和。
+     *
+     * <p>与门户首页统计里的「访问量」同一口径，阅读页顶栏展示的就是这个数。</p>
+     */
+    long viewCount(Long kbId);
+
     KbVO detail(Long id, LoginUser viewer);
 
     /**

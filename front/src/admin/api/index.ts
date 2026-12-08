@@ -444,7 +444,9 @@ export const tokenApi = {
   list: () => request<ApiTokenVO[]>({ url: '/tokens' }),
   create: (data: { name: string; scopes?: string; expiresInDays?: number }) =>
     request<ApiTokenCreatedVO>({ url: '/tokens', method: 'post', data }),
-  revoke: (id: number) => request<void>({ url: `/tokens/${id}`, method: 'delete' })
+  revoke: (id: number) => request<void>({ url: `/tokens/${id}`, method: 'delete' }),
+  /** 删除已吊销 / 已过期的令牌记录（生效中的令牌只能先吊销） */
+  purge: (id: number) => request<void>({ url: `/tokens/${id}/purge`, method: 'delete' })
 }
 
 export function encodePath(path: string) {

@@ -25,6 +25,14 @@ public interface ApiTokenService {
     void revoke(Long userId, Long tokenId);
 
     /**
+     * 删除本人的失效令牌记录（已吊销或已过期）。
+     *
+     * <p>吊销只是打标记，记录还留着；这条才是把记录从列表里彻底移除。
+     * 仍在生效的令牌不允许直接删除，必须先在列表里吊销 —— 免得「删一条记录」顺手掐断线上应用。</p>
+     */
+    void purge(Long userId, Long tokenId);
+
+    /**
      * 用令牌原文换取身份。
      *
      * <p>令牌无效、已吊销、已过期，或所有者账号已被禁用时，抛

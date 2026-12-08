@@ -115,6 +115,21 @@ public class ApiTokenServiceImpl implements ApiTokenService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void purge(Long userId, Long tokenId) {
+        ApiToken token = apiTokenMapper.selectById(tokenId);
+        // 同 revoke：他人的令牌按「不存在」处理，不泄露存在性
+        if (token == null || !token.getUserId().equals(userId)) {
+            throw BizException.notFound("令牌不存在");
+        }
+        if (!token.isRevoked() && !token.isExpired(TimeUtil.now())) {
+            throw BizException.param("令牌仍在生效，请先吊销再删除");
+        }
+        apiTokenMapper.deleteById(tokenId);
+        log.info("删除访问令牌记录 [{}] owner={}", token.getTokenPrefix(), userId);
+    }
+
+    @Override
     public Authenticated authenticate(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) {
             throw BizException.of(ErrorCode.UNAUTHORIZED);

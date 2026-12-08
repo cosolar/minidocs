@@ -717,6 +717,18 @@ button { font-family: inherit; }
  * 关于正文列对称，看着才像工具条的一部分。
  */
 .md-reading__bar-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+/*
+ * 阅读条上的访问量：只读展示，不做成按钮。
+ * 高度与 34px 的图标钮一致，并排时上下沿齐平；宽度靠左右内边距撑开，数字与图标之间留够空隙。
+ * 数字用等宽数字，换文档时位数变化不会让右侧按钮左右跳。
+ */
+.md-reading__views {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 34px; min-width: 72px; padding: 0 16px; border-radius: 9px;
+  border: 1px solid var(--md-border); background: var(--md-surface-2);
+  color: var(--md-text-3); font-size: 13px; line-height: 1;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
 
 .md-doc { max-width: var(--md-content-width); margin: 0 auto; transition: opacity .16s ease; }
 /*
@@ -1062,6 +1074,8 @@ button { font-family: inherit; }
    分享页顶栏的窄屏规则统一收在分享页基础样式之后（同特异度下后者才能盖过前者）。 */
 @media (max-width: 620px) {
   .md-topbar__inner { gap: 10px; padding: 0 12px; }
+  /* 手机阅读条一行要放下面包屑和五颗图标钮，访问量让位（底栏入口已够多） */
+  .md-reading__views { display: none; }
 }
 
 /* 极窄屏（≤480）：品牌文字让位给徽标本身。分享页规则见后文末段。 */

@@ -243,6 +243,17 @@ async function revokeToken(row: ApiTokenVO) {
   await loadTokens()
 }
 
+async function purgeToken(row: ApiTokenVO) {
+  await ElMessageBox.confirm(
+    `删除后「${row.name}」这条记录将从列表中移除，且无法恢复。`,
+    '确认删除这条令牌记录？',
+    { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' }
+  )
+  await tokenApi.purge(row.id)
+  ElMessage.success('记录已删除')
+  await loadTokens()
+}
+
 async function copyIssuedToken() {
   try {
     await navigator.clipboard.writeText(issuedToken.value)
@@ -456,7 +467,7 @@ onMounted(async () => {
           </div>
           <div class="md-panel-body">
             <div class="md-profile__rows">
-              <div class="md-profile__row"><span>版本</span><span>MiniDocs 1.2.29</span></div>
+              <div class="md-profile__row"><span>版本</span><span>MiniDocs 1.2.30</span></div>
               <div class="md-profile__row">
                 <span>接口文档</span>
                 <!-- swagger 由后端伺服，要带 context-path；页面基址是根，两者不是同一段 -->
@@ -479,7 +490,7 @@ onMounted(async () => {
           <p class="md-panel-desc">给第三方应用签发一枚访问令牌，它就能以你的身份读取官方接口的数据。令牌只显示一次，请立刻保存。</p>
         </div>
         <span class="md-spacer" />
-        <HelpTip text="令牌等同于你的账号权限：只读令牌只能查询数据，读写令牌还能新建与修改。随时可以在这里吊销。" />
+        <HelpTip text="令牌等同于你的账号权限：只读令牌只能查询数据，读写令牌还能新建与修改。随时可以在这里吊销；吊销或过期的记录可以删除。" />
         <el-button type="primary" @click="openTokenDialog">
           <MdIcon name="plus" :size="14" />新建令牌
         </el-button>
@@ -516,10 +527,12 @@ onMounted(async () => {
                 <span>{{ row.expiresAt ? `有效期至 ${tokenTime(row.expiresAt)}` : '长期有效' }}</span>
               </div>
               <div class="md-token-card__actions">
-                <el-button v-if="row.status !== 'revoked'" size="small" type="danger" plain @click="revokeToken(row)">
+                <el-button v-if="row.status === 'active'" size="small" type="danger" plain @click="revokeToken(row)">
                   <MdIcon name="trash" :size="14" />吊销
                 </el-button>
-                <span v-else class="md-token-cell__muted">已作废</span>
+                <el-button v-else size="small" type="danger" @click="purgeToken(row)">
+                  <MdIcon name="trash" :size="14" />删除
+                </el-button>
               </div>
             </div>
           </div>
@@ -557,10 +570,12 @@ onMounted(async () => {
           </el-table-column>
           <el-table-column label="操作" width="104" align="right" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.status !== 'revoked'" size="small" type="danger" plain @click="revokeToken(row)">
+              <el-button v-if="row.status === 'active'" size="small" type="danger" plain @click="revokeToken(row)">
                 <MdIcon name="trash" :size="14" />吊销
               </el-button>
-              <span v-else class="md-token-cell__muted">已作废</span>
+              <el-button v-else size="small" type="danger" @click="purgeToken(row)">
+                <MdIcon name="trash" :size="14" />删除
+              </el-button>
             </template>
           </el-table-column>
         </el-table>

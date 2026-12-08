@@ -55,4 +55,11 @@ public class ApiTokenController {
         apiTokenService.revoke(UserContext.requireUserId(), id);
         return ApiResponse.ok();
     }
+
+    @Operation(summary = "删除已失效的访问令牌记录")
+    @DeleteMapping("/{id}/purge")
+    public ApiResponse<Void> purge(@PathVariable Long id) {
+        apiTokenService.purge(UserContext.requireUserId(), id);
+        return ApiResponse.ok();
+    }
 }
