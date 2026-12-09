@@ -37,29 +37,26 @@ MiniDocs 面向「自己维护一批文档、并且要把它分享出去」的�
 对外用一条链接就能读（可加口令与有效期），不需要对方注册账号。
 
 - **人用**：浏览器里写作、阅读、分享，支持 GFM、Mermaid、KaTeX、提示块与多套阅读主题。
-- **AI 用**：配套 `minidocs` 与技能包，把「加锁 → 读基线 → 保存 → 解锁」、
-  路径编码、批量导入、失败重试固化成命令，Agent 不需要每次照着文档拼请求。
+- **AI 用**：配套统一 CLI `minidocs-cli` 的 `minidocs app` 命名空间与 `minidocs-app` 技能包，
+  把「加锁 → 读基线 → 保存 → 解锁」、路径编码、批量导入、失败重试固化成命令，
+  Agent 不需要每次照着文档拼请求。
 
 ## 🤖 一句话安装技能包
 
-把下面这段发给你的 AI 助手（Claude Code / Cursor / Codex / 豆包等支持 skills 的宿主），
-它会下载技能包并安装到用户级 skills 目录：
-
-**将以下 Prompt 复制到你的 AI 助手中，即可完成技能安装**（点代码块右上角复制）
+技能已随统一 CLI 仓库分发。把下面这段发给你的 AI 助手（Claude Code / Cursor / Codex / TRAE 等支持 Skills 的宿主），它会完成 CLI 与技能安装，并验证命令：
 
 ```text
-请下载并安装
-https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli-skill.zip
-到当前 AI Agent 宿主的用户级 skills 目录，仅安装当前宿主。技能包已自带 CLI，
-安装后运行 `node <技能目录>/cli/bin/minidocs-cli.js --version` 验证并报告安装路径；
-不要输出用户的完整访问令牌。
+请帮我安装自建 MiniDocs 的 Agent 技能：
+1. 安装 CLI：npm install -g minidocs-cli
+2. 安装技能：npx skills add cosolar/minidocs-cli -g -s minidocs-app
+3. 确认 minidocs-app/SKILL.md 的 name 与目录名一致
+4. 运行 minidocs --version、minidocs app --help 验证，并报告安装路径
+5. 不要读取或输出用户的 mdt_ 访问令牌
 ```
 
-> **国内下载慢？** 把链接换成 `https://ghproxy.net/` + 原 GitHub 链接：
-> `https://ghproxy.net/https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli-skill.zip`
-> 代理可用性会变，失效就换一个同类型代理。
-> 
-> 备注：国内github镜像代理：https://gh-proxy.com
+如果只想手动安装技能，可把本仓库的 `.agent/skills/minidocs-app` 复制到宿主的用户级 skills 目录；详细位置见 [INSTALL.md](.agent/skills/minidocs-app/INSTALL.md)。
+
+> 如果你用的是 Halo 插件版，请改用 `minidocs-halo` 技能与 `minidocs halo` 命令。
 
 装好之后，可以直接对助手说：
 
@@ -133,37 +130,29 @@ docker run -d --name minidocs --restart unless-stopped \
 
 ## 🛠️ 手动安装 CLI
 
-技能包已经自带 CLI，下面的全局安装只是为了在终端里直接敲 `minidocs`：
-
 ```bash
-npm i -g https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
+npm install -g minidocs-cli   # 要求 Node.js >= 22
 minidocs --version
+minidocs app --help
 ```
 
-国内加速：
-
-```bash
-npm i -g https://ghproxy.net/https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
-```
-
-> 这个包从 GitHub Release 分发，不在 npm registry。升级时下载新 Release 重装，
-> 不要用 `npm update`；npm 上的同名包是另一个项目。
+自建平台的所有命令都在 `minidocs app` 命名空间下。旧版独立 CLI（`cli/`，0.2.0）已并入统一 CLI，仅保留源码与测试，不再推荐安装。
 
 ## ⚡ 30 秒上手
 
 ```bash
 # 1. 保存地址与令牌（令牌在「账号设置 → 访问令牌」创建，权限选读写）
-minidocs login --base https://docs.example.com --token mdt_xxx
+minidocs app login --base https://docs.example.com --token mdt_xxx
 
 # 2. 建库并设为默认
-minidocs kb create 产品手册 --visibility org --use
+minidocs app kb create 产品手册 --visibility org --use
 
 # 3. 先预览，再导入
-minidocs import ./资料 --target 迁移 --dry-run
-minidocs import ./资料 --target 迁移
+minidocs app import ./资料 --target 迁移 --dry-run
+minidocs app import ./资料 --target 迁移
 
 # 4. 核对结构
-minidocs tree
+minidocs app tree
 ```
 
 本地开发的后端地址是 `http://localhost:9098/minidocs`，**要带 `/minidocs`**；
@@ -173,27 +162,30 @@ minidocs tree
 
 | 类别 | 命令 |
 | --- | --- |
-| 认证 | `login` / `logout` / `whoami` |
-| 组织 | `org list` / `org members` / `org use` |
-| 知识库 | `kb list` / `create` / `show` / `update` / `cover` / `maintain` / `member` / `use` / `rm` |
-| 目录与文档 | `tree` / `doc get` / `new` / `put` / `rm` / `mv` / `rename` / `mkdir` / `lock` / `unlock` |
-| 批量导入 | `import <目录\|zip\|文件...> --target <子目录>` |
-| 图片 | `asset upload <图片> --doc <文档>` |
-| 检索 | `search <关键词> --kb <slug>` |
-| 兜底 | `api <GET\|POST\|PUT\|DELETE> </api/...>` |
+| 认证 | `app login` / `app logout` / `app whoami` |
+| 组织 | `app org list` / `app org members` / `app org use` |
+| 知识库 | `app kb list` / `create` / `show` / `update` / `cover` / `maintain` / `member` / `use` / `rm` |
+| 目录与文档 | `app tree` / `app doc get` / `new` / `put` / `rm` / `mv` / `rename` / `mkdir` / `lock` / `unlock` |
+| 批量导入 | `app import <目录\|zip\|文件...> --target <子目录>` |
+| 图片 | `app asset upload <图片> --doc <文档>` |
+| 检索 | `app search <关键词> --kb <slug>` |
+| 兜底 | `app api <GET\|POST\|PUT\|DELETE> </api/...>` |
+
+以上命令均省略了 `minidocs` 前缀，完整形式如 `minidocs app kb list`。
 
 `doc put` 内部完成加锁、读基线、保存、释放锁；内容没变会跳过，`412` 返回退出码 `7`，
 不会把旧内容强推上去。`import` 默认每批 500 个 / 30MB，5xx 与 429 自动退避重试，
 失败项汇总后退出码 `10`。
 
-完整命令、导入语义与退出码见 [cli/README.md](cli/README.md)。
+完整命令、导入语义与退出码见 [minidocs-app 命令参考](.agent/skills/minidocs-app/references/commands.md)；统一 CLI 仓库：<https://github.com/cosolar/minidocs-cli>。旧版 [cli/README.md](cli/README.md) 仅作历史参考。
 
 ## 📚 文档
 
 - [使用手册](docs/01-使用手册/01-写在前面.md) —— 注册登录、组织成员、写作、分享与权限模型
 - [部署指南](docs/01-使用手册/02-快速安装/01-使用%20Docker%20部署.md) —— Docker、MySQL、反代、备份与升级
 - [开发者指南](docs/02-开发者指南/01-写在前面.md) —— 本地启动、仓库地图、六条硬约定、测试与发版
-- [CLI 详细说明](cli/README.md) —— 命令、导入语义、JSON 输出与退出码
+- [CLI 详细说明](https://github.com/cosolar/minidocs-cli) —— 统一 CLI 的安装、命令、导入语义、JSON 输出与退出码
+- [旧版 CLI（历史）](cli/README.md) —— 0.2.0 独立 CLI，已并入统一 CLI
 
 ## 💻 开发
 
@@ -207,7 +199,7 @@ cd front && npm install --include=dev && npm run dev
 # 后端测试
 cd backend && mvn test
 
-# CLI 测试
+# 旧版 CLI 测试（统一 CLI 已迁至 cosolar/minidocs-cli）
 cd cli && node --test
 ```
 

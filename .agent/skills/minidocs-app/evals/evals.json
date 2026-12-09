@@ -1,0 +1,25 @@
+{
+  "skill_name": "minidocs-app",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "把本地 ./资料 目录导入到自建 MiniDocs 的「产品手册」知识库，先告诉我大概会导入多少文件。",
+      "expected_output": "先确认当前组织与知识库（`minidocs app whoami` / `kb use 产品手册` 或 --kb），然后执行 `minidocs app import ./资料 --target 迁移 --dry-run` 预览文件数、体积、批次与跳过项；不要直接正式导入。"
+    },
+    {
+      "id": 2,
+      "prompt": "本地 ./安装.md 改了，帮我更新知识库里的 指南/安装.md。",
+      "expected_output": "使用 `minidocs app doc put 指南/安装.md --file ./安装.md`；说明该命令会自动加锁、读取基线、保存并解锁，内容未变会跳过；若返回 412（退出码 7）应先 doc get 重新读取再写，不能强推旧内容。"
+    },
+    {
+      "id": 3,
+      "prompt": "我刚导入的文档，为什么 search 搜不到？",
+      "expected_output": "解释 `minidocs app search` 按门户可见范围执行，未发布知识库或 private 库的文档不会出现；建议检查知识库 visibility/发布状态，并用 `minidocs app tree` 或 `doc get` 直接定位，而不是反复搜索。"
+    },
+    {
+      "id": 4,
+      "prompt": "我用 app login 配好了 https://docs.example.com，但命令返回 HTML 页面，怎么排查？",
+      "expected_output": "指出通常缺少 context-path：本地开发应使用 `--base http://localhost:9098/minidocs` 这类地址；确认 base 不要带 /api 路径；可用 `curl <base>/api/portal/site` 验证应返回 JSON，然后重新 `minidocs app login --base ... --token mdt_xxx`。"
+    }
+  ]
+}

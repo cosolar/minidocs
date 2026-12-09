@@ -1,6 +1,16 @@
-# minidocs
+# minidocs（旧版 CLI）
 
-包名 `minidocs-cli`，安装后的命令是 `minidocs`。
+> **已并入统一 CLI**：本目录是 0.2.0 独立 CLI，仅保留源码与测试，不再推荐安装。
+> 新版本请使用 `npm install -g minidocs-cli`，命令统一为 `minidocs app ...`，
+> 技能为 `minidocs-app`。详见 <https://github.com/cosolar/minidocs-cli>。
+>
+> 新旧命令对照：`minidocs login` → `minidocs app login`；
+> `minidocs kb ...` → `minidocs app kb ...`；`minidocs doc ...` → `minidocs app doc ...`；
+> `minidocs import ...` → `minidocs app import ...`。
+>
+> 以下内容为旧版说明，仅作历史参考。
+
+包名 `minidocs-cli`，安装后的命令是 `minidocs`（旧版）。
 
 MiniDocs 极简智库的命令行：建库与属性、建目录、读写文档、批量导入、站内检索。
 面向 **Agent 与脚本**：把容易错的流程固化成确定性命令，而不是每次照文档拼 `curl`。
@@ -21,7 +31,7 @@ MiniDocs 极简智库的命令行：建库与属性、建目录、读写文档�
 
 接口契约仍以 HTTP API 为准；CLI 只是薄封装，不改变服务端行为。
 
-## 安装
+## 安装（旧版）
 
 ```bash
 # 仓库内直接运行
@@ -30,7 +40,7 @@ node cli/bin/minidocs-cli.js --help
 # 或链接到全局，得到 minidocs 命令
 cd cli && npm link
 
-# 从 GitHub Release 安装（命令名是 minidocs）
+# 旧版 GitHub Release（仅历史）
 npm i -g https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
 minidocs --version
 ```
@@ -41,8 +51,8 @@ minidocs --version
 npm i -g https://ghproxy.net/https://github.com/cosolar/minidocs/releases/download/cli-v0.2.0/minidocs-cli.tgz
 ```
 
-> 这个包从 GitHub Release 分发，不在 npm registry；npm 上的同名包是另一个项目，
-> 不要用 `npm update` 升级，下载新 Release 重装即可。
+> 旧版通过 GitHub Release 分发；npm 上的 `minidocs-cli` 现已是统一 CLI，
+> 请勿再按本节安装旧包。
 
 ## 三步上手
 
@@ -192,7 +202,7 @@ minidocs kb member list
 
 ## 与 Skill 的关系
 
-`.agent/skills/minidocs-cli/SKILL.md` 说明「什么时候、按什么顺序做什么」，本 CLI 负责把其中
+`.agent/skills/minidocs-app/SKILL.md` 说明「什么时候、按什么顺序做什么」，统一 CLI 负责把其中
 机械的部分（锁与基线、编码、分批、重试）变成命令。两者配合使用：
 
 - 有 CLI：优先用命令，少读一遍注意事项；
