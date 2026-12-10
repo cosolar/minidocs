@@ -136,7 +136,7 @@ minidocs --version
 minidocs app --help
 ```
 
-自建平台的所有命令都在 `minidocs app` 命名空间下。旧版独立 CLI（`cli/`，0.2.0）已并入统一 CLI，仅保留源码与测试，不再推荐安装。
+自建平台的所有命令都在 `minidocs app` 命名空间下。
 
 ## ⚡ 30 秒上手
 
@@ -177,7 +177,7 @@ minidocs app tree
 不会把旧内容强推上去。`import` 默认每批 500 个 / 30MB，5xx 与 429 自动退避重试，
 失败项汇总后退出码 `10`。
 
-完整命令、导入语义与退出码见 [minidocs-app 命令参考](.agent/skills/minidocs-app/references/commands.md)；统一 CLI 仓库：<https://github.com/cosolar/minidocs-cli>。旧版 [cli/README.md](cli/README.md) 仅作历史参考。
+完整命令、导入语义与退出码见 [minidocs-app 命令参考](.agent/skills/minidocs-app/references/commands.md)；统一 CLI 仓库：<https://github.com/cosolar/minidocs-cli>。
 
 ## 📚 文档
 
@@ -185,7 +185,6 @@ minidocs app tree
 - [部署指南](docs/01-使用手册/02-快速安装/01-使用%20Docker%20部署.md) —— Docker、MySQL、反代、备份与升级
 - [开发者指南](docs/02-开发者指南/01-写在前面.md) —— 本地启动、仓库地图、六条硬约定、测试与发版
 - [CLI 详细说明](https://github.com/cosolar/minidocs-cli) —— 统一 CLI 的安装、命令、导入语义、JSON 输出与退出码
-- [旧版 CLI（历史）](cli/README.md) —— 0.2.0 独立 CLI，已并入统一 CLI
 
 ## 💻 开发
 
@@ -198,9 +197,6 @@ cd front && npm install --include=dev && npm run dev
 
 # 后端测试
 cd backend && mvn test
-
-# 旧版 CLI 测试（统一 CLI 已迁至 cosolar/minidocs-cli）
-cd cli && node --test
 ```
 
 本地页面是 <http://localhost:5173>，接口在 `http://localhost:9098/minidocs`；
