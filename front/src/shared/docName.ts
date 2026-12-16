@@ -22,18 +22,17 @@ export function stripMdSuffix(name: string): string {
  * <p>只对文档生效：目录名不处理（目录本来就没有 {@code .md}，
  * 真有叫什么就显示什么，否则用户会点不到那个目录）。</p>
  *
- * @param showMdSuffix 库的偏好；{@code undefined} 按「显示」处理 —— 后端在列表与门户
- *                     链路上不下发这一项，那些地方不该因为缺字段而把后缀藏掉。
- *                     <b>只有显式 false 才剥</b>：这个字段的语义是「是否显示」，
- *                     写成「非 false 就剥」会让默认状态（列表 / 门户拿到的 undefined）
- *                     变成隐藏，全库的后缀凭空消失。
+ * @param showMdSuffix 库的偏好；{@code undefined} 按「不显示」处理 —— 产品默认已改为
+ *                     隐藏后缀，只有服务端明确下发 true（作者显式选择显示）才保留 .md。
+ *                     写成「只有显式 true 才留后缀」也能兜住所有没下发该字段的链路，
+ *                     缺字段时的表现与产品默认保持一致。
  */
 export function displayName(
   name: string,
   type: 'dir' | 'doc' | 'image',
   showMdSuffix?: boolean
 ): string {
-  if (type !== 'doc' || showMdSuffix !== false) {
+  if (type !== 'doc' || showMdSuffix === true) {
     return name
   }
   return stripMdSuffix(name)

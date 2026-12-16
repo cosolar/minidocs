@@ -82,7 +82,8 @@ public class KbConfigStore {
         }
 
         public boolean isDefault() {
-            return order.isEmpty() && hidden.isEmpty() && display.showMdSuffix();
+            // 展示偏好的默认值是「不显示后缀」，所以 display 处于默认态对应 false
+            return order.isEmpty() && hidden.isEmpty() && !display.showMdSuffix();
         }
     }
 
@@ -90,12 +91,12 @@ public class KbConfigStore {
      * 展示偏好。
      *
      * <p>只有「目录树是否显示 {@code .md} 后缀」一项。字段用原始 {@code boolean} 而不是
-     * {@code Boolean}：缺省必须是「显示」，若用包装类型就得在每个读取处判 null。</p>
+     * {@code Boolean}：缺省必须是「不显示」（产品默认），若用包装类型就得在每个读取处判 null。</p>
      */
     public record Display(boolean showMdSuffix) {
 
         static Display defaults() {
-            return new Display(true);
+            return new Display(false);
         }
     }
 
@@ -240,22 +241,22 @@ public class KbConfigStore {
     /**
      * 解析展示偏好分区。
      *
-     * <p>只有<b>显式的 false</b> 才算关掉：老仓库里没有这个键，或者值类型被手改坏了，
-     * 一律按「显示后缀」处理。反过来（任何非 false 都当成关掉）会让一份损坏的配置
-     * 静默把所有文档的后缀藏起来，而用户完全不知道为什么。</p>
+     * <p>只有<b>显式的 true</b> 才算「显示后缀」：产品默认是不显示，老配置里没有这个键、
+     * 值类型被手改坏了，一律按默认（隐藏后缀）处理。正常落库的是 JSON 布尔值；
+     * 字符串分支只服务早期手工编辑过的旧版 {@code .minidocs.json}。</p>
      */
     private static Display parseDisplay(Object value) {
         if (!(value instanceof Map<?, ?> map)) {
             return Display.defaults();
         }
         Object flag = map.get(CONFIG_KEY_SHOW_MD_SUFFIX);
-        if (flag == null) {
-            return Display.defaults();
-        }
         if (flag instanceof Boolean b) {
             return new Display(b);
         }
-        return new Display(!"false".equalsIgnoreCase(String.valueOf(flag).trim()));
+        if (flag != null) {
+            return new Display(Boolean.parseBoolean(String.valueOf(flag).trim()));
+        }
+        return Display.defaults();
     }
 
     private static List<String> asStringList(Object value) {
@@ -291,8 +292,10 @@ public class KbConfigStore {
         if (!rules.isEmpty()) {
             out.put(CONFIG_KEY_HIDDEN, rules);
         }
-        if (!config.display().showMdSuffix()) {
-            out.put(CONFIG_KEY_DISPLAY, Map.of(CONFIG_KEY_SHOW_MD_SUFFIX, false));
+        // 「显示后缀」是非默认偏好（默认隐藏），只有作者显式开启时才落库；
+        // 保持默认的库不写 display 分区，避免每行配置都带着与行为相同的冗余值
+        if (config.display().showMdSuffix()) {
+            out.put(CONFIG_KEY_DISPLAY, Map.of(CONFIG_KEY_SHOW_MD_SUFFIX, true));
         }
         return out;
     }

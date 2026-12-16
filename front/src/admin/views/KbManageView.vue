@@ -2,16 +2,16 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { kbApi, orgApi, shareApi } from '@/admin/api'
+import { kbApi, orgApi } from '@/admin/api'
 import { portalKbUrl } from '@/shared/portal'
 import { appHref } from '@/shared/appBase'
 import { can } from '@/shared/api/caps'
 import type { KbActionName, KbRosterVO, KbVO, OrgMemberVO } from '@/shared/api/types'
 import ShareDialog from '@/admin/components/ShareDialog.vue'
 import KbRowActions from '@/admin/components/KbRowActions.vue'
+import KbSettingsDialog from '@/admin/components/KbSettingsDialog.vue'
 import AdminPageHeader from '@/admin/components/AdminPageHeader.vue'
 import MdIcon from '@/admin/components/MdIcon.vue'
-import HelpTip from '@/shared/components/HelpTip.vue'
 import { useIsMobile } from '@/admin/composables/useIsMobile'
 import {
   maintainScopeHint,
@@ -56,64 +56,13 @@ const query = reactive({
   favored: false
 })
 
-const formVisible = ref(false)
-const formMode = ref<'create' | 'edit'>('create')
-const form = reactive({
-  slug: '',
-  name: '',
-  description: '',
-  visibility: 'org' as KbVO['visibility'],
-  maintainScope: 'owner_only' as NonNullable<KbVO['maintainScope']>,
-  tags: [] as string[],
-  coverFile: null as File | null,
-  coverPreview: '',
-  /** 外链封面地址。与 coverFile 二选一：填了它就优先用链接，不再上传 */
-  coverUrl: '',
-  /** 作者点了「移除封面」。只有这个为真、或原本的外链被清空时，保存才真的清封面 */
-  coverCleared: false,
-  encrypted: false,
-  password: '',
-  expiresIn: 'forever',
-  /** 内容来源：本地目录 / 云端 Git 仓库。只在新建时可选，建成后不再改（改来源等于换内容） */
-  sourceType: 'local' as 'local' | 'git',
-  gitUrl: '',
-  gitBranch: 'main',
-  gitUsername: '',
-  gitToken: '',
-  /** 编辑态回显用：库里是否已有令牌（后端只回布尔，不回明文） */
-  gitTokenSet: false
-})
-
-/**
- * 打开编辑弹窗时库里已有的封面是什么形态。
- *
- * <p>上传的封面只回显预览图、不回显到输入框（输入框是给外链用的），所以「输入框为空」
- * 并不等于「作者要删掉封面」。这里记下原有那一张的来源，保存时才知道该不该清：
- * 只有作者明确点了移除、或原本的外链被清空，才发清空请求。</p>
- */
-const coverOriginExternal = ref(false)
-
 /*
- * 标签编辑器的临时状态：草稿串、聚焦态、错误提示都不进 form ——
- * 它们不是要提交的数据，跟着弹窗开关走就行。
+ * 新建 / 编辑共用 KbSettingsDialog（与工作区里的「知识库设置」是同一个弹窗）。
+ * 列表页只持有开关、模式与当前行；表单状态、封面、标签编辑器、Git 与分享编排都在弹窗内。
  */
-const tagDraft = ref('')
-const tagFocused = ref(false)
-const tagError = ref('')
-/** 中文输入法组字中：此时回车是「确认候选词」，不能当收标签用 */
-const tagComposing = ref(false)
-const tagInputRef = ref<HTMLInputElement | null>(null)
-const TAG_MAX = 5
-const TAG_LEN_MAX = 12
-
-/**
- * 打开编辑弹窗时的仓库地址与分支。
- *
- * <p>只为了「保存后给哪句提示」：地址/分支真变了，后端会清空工作副本重新克隆，
- * 这时候回一句「已保存」是不诚实的 —— 读者以为改完了，其实后台正在重拉。
- * 判定本身仍以后端为准（它会再比一次），这里只影响文案。</p>
- */
-const gitOrigin = ref({ url: '', branch: '' })
+const settingsVisible = ref(false)
+const settingsMode = ref<'create' | 'edit'>('create')
+const settingsKb = ref<KbVO | null>(null)
 
 const shareVisible = ref(false)
 const shareTarget = ref<KbVO | null>(null)
@@ -216,186 +165,29 @@ watch(
   }
 )
 
+/** 新建：以 create 模式打开统一弹窗（表单初始值由弹窗自己重置） */
 function openCreate() {
-  formMode.value = 'create'
-  Object.assign(form, {
-    slug: '', name: '', description: '', visibility: 'org', maintainScope: 'owner_only', tags: [],
-    coverFile: null, coverPreview: '', coverUrl: '', coverCleared: false, coverBroken: false,
-    encrypted: false, password: '', expiresIn: 'forever',
-    sourceType: 'local', gitUrl: '', gitBranch: 'main', gitUsername: '', gitToken: '', gitTokenSet: false
-  })
-  coverOriginExternal.value = false
-  resetTagEditor()
-  formVisible.value = true
+  settingsMode.value = 'create'
+  settingsKb.value = null
+  settingsVisible.value = true
 }
 
+/** 行内编辑：把当前行交给统一弹窗，回填与保存编排都在弹窗内完成 */
 function openEdit(kb: KbVO) {
-  formMode.value = 'edit'
-  Object.assign(form, {
-    slug: kb.slug,
-    name: kb.name,
-    description: kb.description || '',
-    // 可见性在这里也照常显示与提交：后端只在值真的变了时才追加 KB_SET_VISIBILITY 判定，
-    // 名单里的 EDITOR 保存改名不会撞墙，而试图放大可见范围会被拒 —— 这正是要的行为
-    visibility: kb.visibility,
-    maintainScope: kb.maintainScope || 'owner_only',
-    tags: [...(kb.tags || [])],
-    coverFile: null,
-    coverPreview: kb.coverSrc || '',
-    // 已存的外链回填进输入框：只回填预览图的话，作者看不到那条链接、也没法改
-    coverUrl: isExternalCover(kb.coverSrc) ? kb.coverSrc : '',
-    coverCleared: false,
-    coverBroken: false,
-    encrypted: false,
-    password: '',
-    expiresIn: 'forever',
-    sourceType: kb.sourceType === 'git' ? 'git' : 'local',
-    gitUrl: kb.git?.url || '',
-    gitBranch: kb.git?.branch || 'main',
-    gitUsername: kb.git?.username || '',
-    gitToken: '',
-    gitTokenSet: Boolean(kb.git?.tokenSet)
-  })
-  gitOrigin.value = { url: kb.git?.url || '', branch: kb.git?.branch || 'main' }
-  coverOriginExternal.value = isExternalCover(kb.coverSrc)
-  resetTagEditor()
-  formVisible.value = true
+  settingsMode.value = 'edit'
+  settingsKb.value = kb
+  settingsVisible.value = true
 }
 
-function onCoverChange(file: { raw: File }) {
-  form.coverFile = file.raw
-  form.coverPreview = URL.createObjectURL(file.raw)
-  // 上传与外链互斥：选了文件就把链接清掉，否则保存时两套都发、后写的赢，
-  // 作者会以为上传没生效
-  form.coverUrl = ''
+/** 弹窗保存成功后刷新列表（新建的库、改名 / 改封面 / 改可见性都要反映到卡片与表格） */
+async function onSettingsSaved() {
+  await load()
 }
 
-/**
- * 预览图加载失败。
- *
- * <p>只在预览阶段提示、不阻止提交：外链图在作者这边加载不出来，常见原因是对方的
- * 防盗链按Referer 拦——而访客那边可能又能正常显示。此时拦住提交等于让作者为一个
- * 别人看不到的问题反复折腾。</p>
+/*
+ * 新建 / 编辑的表单状态、封面与标签编辑、Git 字段、分享编排已全部迁入
+ * KbSettingsDialog，列表页只通过 openCreate / openEdit 控制弹窗。
  */
-function onCoverPreviewError() {
-  coverBroken.value = true
-}
-
-function clearCover() {
-  form.coverFile = null
-  form.coverUrl = ''
-  form.coverPreview = ''
-  // 这是作者明确按下的「移除封面」，保存时才允许发清空请求
-  form.coverCleared = true
-  coverBroken.value = false
-}
-
-/** 已存的封面是不是外链（上传的存的是库内相对路径，形如 assets/cover-xxx.png） */
-function isExternalCover(src?: string): boolean {
-  return Boolean(src && /^https?:\/\//i.test(src))
-}
-
-/**
- * 外链地址变化时同步预览。
- *
- * <p>不校验图片能不能真的加载出来：跨域防盗链会让外链图在本地能显示、在访客那边
- * 404，提交前预检反而会给出假的失败结论。这里只挡明显的非 http/https。</p>
- */
-function onCoverUrlInput() {
-  const v = form.coverUrl.trim()
-  if (!v) {
-    form.coverPreview = ''
-  } else if (/^https?:\/\/\S+$/i.test(v)) {
-    form.coverPreview = v
-    form.coverFile = null
-  }
-}
-
-async function submitForm() {
-  if (!form.name.trim()) {
-    ElMessage.warning('请输入知识库名称')
-    return
-  }
-  const isCreate = formMode.value === 'create'
-  const cloud = form.sourceType === 'git' && (isCreate || formMode.value === 'edit')
-  if (cloud && !form.gitUrl.trim()) {
-    ElMessage.warning('请填写仓库地址')
-    return
-  }
-  const payload: Record<string, unknown> = {
-    name: form.name.trim(),
-    description: form.description.trim() || undefined,
-    visibility: form.visibility,
-    tags: form.tags.filter((tag) => tag && tag.trim())
-  }
-  // 档位是建库时一次给定的（否则要两步写，第二步失败会留下一个档位与意图相反的库）；
-  // 已存在的库改档位走「权限」面板的专用接口，那里才有 KB_MEMBER_MANAGE 的判定与留痕
-  if (isCreate) {
-    payload.maintainScope = form.maintainScope
-    payload.sourceType = form.sourceType
-    if (cloud) {
-      payload.gitUrl = form.gitUrl.trim()
-      payload.gitBranch = form.gitBranch.trim() || undefined
-      payload.gitUsername = form.gitUsername.trim() || undefined
-      // 空令牌不发：后端把「没填」与「填了空串」都当没配，多发一个空字段只会让请求看起来像要清空凭证
-      payload.gitToken = form.gitToken.trim() || undefined
-    }
-  } else if (cloud) {
-    /*
-     * 编辑态也把 git 这几项带上：地址 / 分支变了后端会重新克隆，只改凭证则就地更新。
-     * 令牌留空**不发** —— 语义是「沿用原来那个」，而不是「清空」。
-     * 地址与分支无条件发：后端自己比对，值没变就不会触发重克隆，前端不必再维护一份「改没改」的判断。
-     */
-    payload.gitUrl = form.gitUrl.trim()
-    payload.gitBranch = form.gitBranch.trim() || undefined
-    payload.gitUsername = form.gitUsername.trim() || undefined
-    payload.gitToken = form.gitToken.trim() || undefined
-  }
-  // 只影响下面那句提示；真正的判定在后端 rebindGit 里
-  const repoRebound =
-    !isCreate && cloud &&
-    (form.gitUrl.trim() !== gitOrigin.value.url || (form.gitBranch.trim() || 'main') !== gitOrigin.value.branch)
-  try {
-    const kb = isCreate ? await kbApi.create(payload) : await kbApi.update(form.slug, payload)
-    if (form.coverFile) {
-      await kbApi.uploadCover(kb.slug, form.coverFile)
-    } else if (form.coverUrl.trim()) {
-      // 外链封面单独一次调用：它落在 knowledge_base.cover_url，与库元信息的 payload 是两条路
-      await kbApi.setCoverUrl(kb.slug, form.coverUrl.trim())
-    } else if (!isCreate && (form.coverCleared || coverOriginExternal.value)) {
-      /*
-       * 只在两种情况下清封面：作者按了「移除封面」，或原本挂的是外链而这次把地址清空了。
-       * 上传的封面不回显到外链输入框，所以「输入框为空」不代表要删图 —— 早先写成
-       * 「两个都空就清」，改个名字就会把已经上传的封面连文件一起删掉。
-       */
-      await kbApi.clearCover(kb.slug)
-    }
-    if (form.encrypted || form.password) {
-      await shareApi.create({
-        kbSlug: kb.slug,
-        scope: 'kb',
-        encrypted: form.encrypted,
-        password: form.password || undefined,
-        expiresIn: form.expiresIn
-      })
-    }
-    ElMessage.success(
-      repoRebound
-        ? '已保存，正在按新地址重新同步内容，进度可在「工作区」查看'
-        : isCreate && form.sourceType === 'git'
-          ? '云端知识库已创建，正在后台同步内容，可在工作区查看进度'
-          : isCreate && form.maintainScope === 'members'
-            ? '知识库已创建。维护名单还是空的，记得在「权限」里添加可写的人。'
-            : isCreate
-              ? '知识库已创建，尚未公开到首页 —— 需要对外分享请点这一行的「分享」'
-              : '已保存'
-    )
-    formVisible.value = false
-    await load()
-  } catch {
-    /* 拦截器已提示 */
-  }
-}
 
 async function remove(kb: KbVO) {
   await ElMessageBox.confirm(
@@ -569,79 +361,6 @@ function tileTone(kb: KbVO) {
 }
 
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / query.size)))
-
-/* ------------------------------------------------------------------ 标签编辑器 */
-function resetTagEditor() {
-  tagDraft.value = ''
-  tagError.value = ''
-  tagFocused.value = false
-  tagComposing.value = false
-}
-
-/** 点容器任意处都落到输入框上，省得用户非得戳中那根细线 */
-function focusTagInput() {
-  tagInputRef.value?.focus()
-}
-
-function removeTag(index: number) {
-  form.tags.splice(index, 1)
-  tagError.value = ''
-}
-
-/**
- * 把草稿串收成一个标签。
- *
- * <p>长度与数量都由控件本身挡掉了（输入框 maxlength、满 5 个就不渲染输入框），
- * 这里只剩「重复」一种需要出言提醒 —— 不然用户会以为回车坏了。</p>
- */
-function commitTag() {
-  const value = tagDraft.value.trim()
-  if (!value) return
-  if (form.tags.includes(value)) {
-    tagError.value = `「${value}」已经在列表里了`
-    tagDraft.value = ''
-    return
-  }
-  form.tags.push(value)
-  tagDraft.value = ''
-  tagError.value = ''
-}
-
-/**
- * 中文输入法组字中敲回车是在选候选词，只有组字结束后才该收标签 ——
- * 否则「并发」还没上屏就先被收成拼音串了。
- */
-function onTagEnter(event: KeyboardEvent) {
-  if (event.isComposing || tagComposing.value) return
-  event.preventDefault()
-  commitTag()
-}
-
-/** 粘「a, b, c」这类串时按分隔符拆开一次收完，省得一个个敲 */
-function onTagPaste(event: ClipboardEvent) {
-  const text = event.clipboardData?.getData('text') ?? ''
-  if (!/[,，;；\s]/.test(text)) return
-  event.preventDefault()
-  for (const piece of text.split(/[,，;；\s]+/)) {
-    if (form.tags.length >= TAG_MAX) break
-    const value = piece.trim().slice(0, TAG_LEN_MAX)
-    if (!value || form.tags.includes(value)) continue
-    form.tags.push(value)
-  }
-  tagDraft.value = ''
-  tagError.value = ''
-}
-
-/** 输入框空着时按退格删掉最后一个标签：标签编辑器的通用手感 */
-function onTagBackspace() {
-  if (tagComposing.value) return
-  if (tagDraft.value) return
-  if (tagError.value) {
-    tagError.value = ''
-    return
-  }
-  if (form.tags.length) form.tags.pop()
-}
 
 onMounted(async () => {
   await load()
@@ -1012,257 +731,13 @@ watch(org, () => {
     </div>
     </section>
 
-    <!-- 新建 / 编辑 -->
-    <!--
-      弹窗本身定高（max-height 见 admin.css 的 .md-kb-dialog），正文区内部滚动：
-      这样长表单永远不会把整页顶出一条滚动条。align-center 会让遮罩层变成 flex 容器，
-      弹窗因此垂直居中，且内容超出时由正文区自己消化。
-    -->
-    <el-dialog
-      v-model="formVisible"
-      :title="formMode === 'create' ? '新建知识库' : '编辑知识库'"
-      width="720px"
-      class="md-kb-dialog"
-      align-center
-      :close-on-click-modal="false"
-    >
-      <el-form label-position="top" class="md-kb-form">
-        <section class="md-kb-group">
-          <h4 class="md-kb-group__title">基本信息</h4>
-          <el-form-item label="名称" required>
-            <el-input v-model="form.name" maxlength="64" show-word-limit placeholder="例如：产品手册" />
-          </el-form-item>
-          <el-form-item label="描述">
-            <el-input v-model="form.description" type="textarea" :rows="2" maxlength="255" show-word-limit />
-          </el-form-item>
-        </section>
-
-        <section v-if="formMode === 'create'" class="md-kb-group">
-          <h4 class="md-kb-group__title">内容来源</h4>
-          <el-form-item>
-            <el-radio-group v-model="form.sourceType">
-              <el-radio-button value="local">直接创建</el-radio-button>
-              <el-radio-button value="git">从线上仓库同步</el-radio-button>
-            </el-radio-group>
-            <div class="md-form-hint">
-              {{ form.sourceType === 'git'
-                ? '从线上仓库同步内容（后台进行，创建后即可进入）；之后可以随时「拉取」最新内容，或把修改「提交并推送」回仓库。'
-                : '在平台上直接创建一个空知识库，内容全部在平台内管理。' }}
-            </div>
-          </el-form-item>
-          <template v-if="form.sourceType === 'git'">
-            <el-form-item label="仓库地址" required>
-              <el-input v-model="form.gitUrl" maxlength="512" placeholder="https://github.com/your-org/your-repo.git" />
-            </el-form-item>
-            <div class="md-kb-cols">
-              <el-form-item label="分支">
-                <el-input v-model="form.gitBranch" maxlength="128" placeholder="main" />
-              </el-form-item>
-              <el-form-item label="用户名">
-                <el-input v-model="form.gitUsername" maxlength="128" placeholder="公开仓库可留空" />
-              </el-form-item>
-            </div>
-            <el-form-item>
-              <template #label>访问令牌<HelpTip text="私有仓库才需要填写。保存后不再显示；如果仓库地址里带了账号和令牌，保存时会自动去掉。" /></template>
-              <el-input v-model="form.gitToken" type="password" show-password maxlength="512" placeholder="私有仓库必填" />
-            </el-form-item>
-            <el-alert
-              type="info"
-              :closable="false"
-              show-icon
-              style="margin-bottom: 4px"
-              title="创建后会立即完成，内容在后台同步；地址或分支填错时库仍会建好，失败原因显示在工作区顶部，点「拉取」可以重试。"
-            />
-          </template>
-        </section>
-
-        <!--
-          编辑态：仓库地址可以改（迁仓库是真实会发生的），但来源类型（本地 / 云端）不能改 ——
-          那条仍然只属于建库，换来源等于把整个内容基底换掉。
-          地址或分支一变，后端会清掉旧工作副本重新克隆，所以下面给一条明确的后果提示。
-        -->
-        <section v-else-if="formMode === 'edit' && form.sourceType === 'git'" class="md-kb-group">
-          <h4 class="md-kb-group__title">线上仓库</h4>
-          <el-form-item label="仓库地址">
-            <el-input v-model="form.gitUrl" maxlength="512" placeholder="https://github.com/your-org/your-repo.git" />
-          </el-form-item>
-          <div class="md-kb-cols">
-            <el-form-item label="分支">
-              <el-input v-model="form.gitBranch" maxlength="128" placeholder="main" />
-            </el-form-item>
-            <el-form-item label="用户名">
-              <el-input v-model="form.gitUsername" maxlength="128" placeholder="公开仓库可留空" />
-            </el-form-item>
-          </div>
-          <el-form-item>
-            <template #label>访问令牌<HelpTip text="保存后不再显示；留空表示继续使用原来的令牌。" /></template>
-            <el-input
-              v-model="form.gitToken"
-              type="password"
-              show-password
-              maxlength="512"
-              :placeholder="form.gitTokenSet ? '已配置，留空则不修改' : '私有仓库必填'"
-            />
-          </el-form-item>
-          <el-alert
-            type="warning"
-            :closable="false"
-            show-icon
-            title="修改地址或分支后，会按新地址重新同步内容；有未保存的改动时会先拒绝。只改用户名或令牌不会重新同步。"
-          />
-        </section>
-
-        <section class="md-kb-group">
-          <h4 class="md-kb-group__title">
-            可见范围与维护权限
-            <HelpTip :width="340">
-              以上两项只决定平台内谁能访问。如果希望不登录的人也能打开，需要在卡片的「分享」里另外创建整库分享链接；是否为链接设置访问密码，决定它在首页显示为「共享」还是「加密」。两层设置互不影响。
-            </HelpTip>
-          </h4>
-          <div class="md-kb-cols">
-            <el-form-item label="可见范围（平台内谁能读）">
-              <el-radio-group v-model="form.visibility">
-                <el-radio-button value="org">本组织成员</el-radio-button>
-                <el-radio-button value="private">仅维护名单</el-radio-button>
-                <el-radio-button value="public">所有登录用户</el-radio-button>
-              </el-radio-group>
-              <div class="md-form-hint">{{ visibilityHint(form.visibility) }}</div>
-            </el-form-item>
-            <el-form-item>
-              <template #label>
-                {{ formMode === 'create' ? '维护档位（谁能改）' : '维护档位' }}<HelpTip
-                  v-if="formMode === 'edit'"
-                  text="修改维护档位与名单请到卡片的「权限」，那里会单独记录操作。"
-                />
-              </template>
-              <el-radio-group v-if="formMode === 'create'" v-model="form.maintainScope">
-                <el-radio-button value="owner_only">仅我自己</el-radio-button>
-                <el-radio-button value="members">维护名单</el-radio-button>
-                <el-radio-button value="org_all">全组织可写</el-radio-button>
-              </el-radio-group>
-              <el-input v-else :model-value="maintainScopeLabel(form.maintainScope)" disabled />
-              <div v-if="formMode === 'create'" class="md-form-hint">{{ maintainScopeHint(form.maintainScope) }}</div>
-            </el-form-item>
-          </div>
-        </section>
-
-        <section class="md-kb-group">
-          <h4 class="md-kb-group__title">展示</h4>
-          <div class="md-kb-cols">
-            <el-form-item label="标签（最多 5 个，单个 ≤ 12 字）">
-              <!--
-                标签与输入框同处一个边框内：视觉上是一根「标签输入框」，而不是
-                「一堆标签 + 旁边一根孤立的小输入框」。点容器任意处都能落焦。
-              -->
-              <div
-                class="md-tag-field"
-                :class="{ 'is-focus': tagFocused, 'is-error': !!tagError }"
-                @click="focusTagInput"
-              >
-                <span v-for="(tag, index) in form.tags" :key="`${tag}-${index}`" class="md-tag-chip">
-                  <span class="md-tag-chip__text">{{ tag }}</span>
-                  <button
-                    type="button"
-                    class="md-tag-chip__del"
-                    :title="`移除「${tag}」`"
-                    @mousedown.prevent
-                    @click.stop="removeTag(index)"
-                  >
-                    <MdIcon name="close" :size="10" />
-                  </button>
-                </span>
-                <input
-                  v-if="form.tags.length < TAG_MAX"
-                  ref="tagInputRef"
-                  v-model="tagDraft"
-                  class="md-tag-field__input"
-                  :placeholder="form.tags.length ? '继续添加…' : '输入后回车添加'"
-                  :maxlength="TAG_LEN_MAX"
-                  @focus="tagFocused = true"
-                  @blur="tagFocused = false"
-                  @compositionstart="tagComposing = true"
-                  @compositionend="tagComposing = false"
-                  @keydown.enter="onTagEnter"
-                  @keydown.backspace="onTagBackspace"
-                  @paste="onTagPaste"
-                />
-                <span v-else class="md-tag-field__full">已满，删一个再加</span>
-                <span class="md-tag-field__count">{{ form.tags.length }}/{{ TAG_MAX }}</span>
-              </div>
-              <div v-if="tagError" class="md-form-hint is-error">{{ tagError }}</div>
-            </el-form-item>
-            <el-form-item label="封面图（≤ 2MB）">
-              <!--
-                上传与外链二选一，所以两个控件并排放而不是叠成两行：
-                「用哪一张」是一个选择，并排比上下更能表达「二选一」。
-
-                外链不预检能不能加载：跨域防盗链会让图在本地能显示、访客那边 404，
-                提交前探测给出的是假的失败结论。
-              -->
-              <div class="md-kb-cover-row">
-                <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="onCoverChange">
-                  <el-button><MdIcon name="image" :size="14" />选择图片</el-button>
-                </el-upload>
-                <span class="md-kb-cover-or">或</span>
-                <el-input
-                  v-model="form.coverUrl"
-                  class="md-kb-cover-url"
-                  placeholder="图片外链，如 https://.../cover.png"
-                  maxlength="1024"
-                  clearable
-                  @input="onCoverUrlInput"
-                />
-                <el-button
-                  v-if="form.coverPreview"
-                  class="md-kb-cover-clear"
-                  title="移除封面"
-                  @click="clearCover"
-                >
-                  <MdIcon name="close" :size="14" />
-                </el-button>
-              </div>
-              <div v-if="form.coverPreview" class="md-kb-cover-tip">
-                <img :src="form.coverPreview" alt="封面预览" class="md-kb-cover" @error="onCoverPreviewError" />
-                <span v-if="coverBroken" class="md-form-hint is-error">
-                  这张图加载不出来 —— 地址可能拼错了，或对方站点有防盗链（跨站防盗链会拦掉不来的图片）
-                </span>
-              </div>
-            </el-form-item>
-          </div>
-        </section>
-
-        <section class="md-kb-group">
-          <h4 class="md-kb-group__title">
-            分享设置
-            <span class="md-kb-group__opt">可选</span>
-          </h4>
-          <div class="md-kb-cols">
-            <el-form-item label="启用访问密码">
-              <el-switch v-model="form.encrypted" />
-            </el-form-item>
-            <el-form-item label="有效期">
-              <el-select v-model="form.expiresIn" style="width: 100%">
-                <el-option label="永久有效" value="forever" />
-                <el-option label="1 天" value="1d" />
-                <el-option label="7 天" value="7d" />
-                <el-option label="30 天" value="30d" />
-              </el-select>
-            </el-form-item>
-          </div>
-          <el-form-item v-if="form.encrypted" label="访问密码">
-            <el-input v-model="form.password" maxlength="64" show-password placeholder="4-64 位" />
-          </el-form-item>
-        </section>
-      </el-form>
-      <template #footer>
-        <el-button @click="formVisible = false">
-          <MdIcon name="close" :size="14" />取消
-        </el-button>
-        <el-button type="primary" @click="submitForm">
-          <MdIcon name="check" :size="14" />保存
-        </el-button>
-      </template>
-    </el-dialog>
+    <!-- 新建 / 编辑：与工作区里的「知识库设置」是同一个弹窗，字段与保存逻辑只维护一份 -->
+    <KbSettingsDialog
+      v-model="settingsVisible"
+      :mode="settingsMode"
+      :kb="settingsKb"
+      @saved="onSettingsSaved"
+    />
 
     <!-- 分享：与文档工作区共用一个面板（同一套有效期 / 密码 / 撤销，规范 §2.4） -->
     <ShareDialog

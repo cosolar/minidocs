@@ -151,9 +151,9 @@ public final class KbDtos {
                     tenantSlug, tenant == null ? null : tenant.getName(), granted,
                     kb.getSourceType() == null ? KnowledgeBase.SOURCE_LOCAL : kb.getSourceType(),
                       GitBindingVO.of(kb),
-                           // 默认「显示 .md 后缀」：真正的值在库级配置（数据库）里，
+                           // 占位默认「不显示 .md 后缀」（产品默认）：真正的值在库级配置（数据库）里，
                               // 而 from() 只拿着实体。渲染目录树的两条链路各自用 withDisplay() 补上。
-                               true);
+                               false);
                             }
 
                             /**

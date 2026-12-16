@@ -155,6 +155,26 @@ class KbConfigStorageTest extends MiniDocsTestBase {
     }
 
     @Test
+    @DisplayName("后缀默认隐藏：无配置记录时为 false；显式开启才落库，关回默认后清除空壳")
+    void mdSuffixDefaultsHiddenAndPersistsOptIn() {
+        assertThat(vaultFileService.showMdSuffix(root))
+                .as("产品默认是不显示 .md 后缀")
+                .isFalse();
+        assertThat(configMapper.selectById(kb.getStorageKey())).isNull();
+
+        vaultFileService.saveDisplay(root, true);
+        assertThat(vaultFileService.showMdSuffix(root)).isTrue();
+        assertThat(configMapper.selectById(kb.getStorageKey()).getConfigJson())
+                .contains("showMdSuffix", "true");
+
+        vaultFileService.saveDisplay(root, false);
+        assertThat(vaultFileService.showMdSuffix(root)).isFalse();
+        assertThat(configMapper.selectById(kb.getStorageKey()))
+                .as("display 回到默认值且没有其他分区时，整行删除，不留空壳")
+                .isNull();
+    }
+
+    @Test
     @DisplayName("删除知识库：配置行随事务删除，同名新库不会继承旧规则")
     void deleteKbDropsConfig() {
         vaultFileService.saveHiddenRules(root, List.of("drafts"));

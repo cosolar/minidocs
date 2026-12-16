@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/shared/stores/settings'
 import { useSiteStore } from '@/shared/stores/site'
 import { DEFAULT_LOGO } from '@/shared/brand'
 import { appHref } from '@/shared/appBase'
+import ThemeToggle from '@/shared/components/ThemeToggle.vue'
 import { toApiErrorInfo } from '@/shared/api/http'
 
 const route = useRoute()
@@ -463,9 +464,7 @@ watch(() => route.fullPath, () => {
           <span class="md-header__title">{{ currentTitle }}</span>
         </div>
         <div class="md-header__spacer" />
-        <button type="button" class="md-header__icon-btn" :title="isDark ? '切到浅色' : '切到深色'" @click="toggleTheme">
-          <MdIcon :name="isDark ? 'sun' : 'moon'" :size="17" />
-        </button>
+        <ThemeToggle :dark="isDark" :label="isDark ? '切到浅色' : '切到深色'" @toggle="toggleTheme" />
         <el-dropdown @command="onCommand">
           <div class="md-header__user">
             <span class="md-avatar-sm">

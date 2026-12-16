@@ -41,19 +41,29 @@ body.md-page {
   overflow-x: hidden;
   overscroll-behavior: contain;
 }
+/* 顶栏改为 fixed 后，滚动区自己让出顶部高度；分享页没有这根顶栏，不加类 */
+.md-view--has-topbar { padding-top: var(--md-topbar-height); }
 
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; }
 button { font-family: inherit; }
 
 /* ------------------------------------------------------------------ 顶栏 */
+/*
+ * 门户顶栏：悬浮在滚动内容之上的毛玻璃层。
+ * 固定在视口顶部（不再占 flex 高度），滚动区由 .md-view--has-topbar 让出顶部内边距，
+ * 内容上滚时从玻璃下方穿过，模糊的是真实内容而不是一块静止底色。
+ */
 .md-topbar {
-  flex-shrink: 0;
+  position: fixed;
+  top: 0; left: 0; right: 0;
   z-index: 40;
   height: var(--md-topbar-height);
-  background: color-mix(in srgb, var(--md-surface) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--md-border);
+  background: color-mix(in srgb, var(--md-surface) 58%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid color-mix(in srgb, var(--md-border) 62%, transparent);
+  box-shadow: 0 8px 24px -20px color-mix(in srgb, var(--md-text) 30%, transparent);
 }
 /* 顶栏内容不再锁宽：门户正文已铺满视口，顶栏跟着 100% 才能左右对齐 */
 .md-topbar__inner {

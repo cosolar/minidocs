@@ -411,7 +411,7 @@ public class VaultFileService {
         invalidateTree(root);
     }
 
-    /** 目录树是否显示 {@code .md} 后缀。缺省 true —— 没有配置记录时按显示处理。 */
+    /** 目录树是否显示 {@code .md} 后缀。缺省 false —— 没有配置记录时按「不显示」处理。 */
     public boolean showMdSuffix(Path root) {
         return readConfig(root).display().showMdSuffix();
     }

@@ -65,7 +65,7 @@ public class ReadView {
      * 工作区的重命名对话框就是拿它回填输入框的 —— 后端一旦剥掉，用户点开重命名就会
      * 悄悄丢掉扩展名，把文件改成没有 {@code .md} 的名字。</p>
      */
-    private boolean showMdSuffix = true;
+    private boolean showMdSuffix = false;
 
     /** 文档树（整库阅读时展示） */
     private List<DocNode> tree = new ArrayList<>();

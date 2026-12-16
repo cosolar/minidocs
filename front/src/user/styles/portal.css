@@ -507,9 +507,14 @@
  * 吸顶工具条：向下翻卡片时筛选与排序始终在手边。
  * 做成一条浮起的圆角横条，卡片从下面经过时不会被一整条实色色带截断。
  */
-.md-toolbar {
+/*
+ * 必须带 .md-portal 前缀：本文件经 reader.css 全局引入，管理端（admin.css）
+ * 也有同名 .md-toolbar，不加作用域会把吸顶 position/top 串到知识库管理等页面上。
+ */
+.md-portal .md-toolbar {
   position: sticky;
-  top: 10px;
+  /* 顶栏是 fixed 悬浮层，吸顶位置要让过它，否则工具条会被藏在玻璃下面 */
+  top: calc(var(--md-topbar-height) + 10px);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -572,6 +577,53 @@
   gap: 8px;
   margin-left: auto;
 }
+
+/* 工具条搜索框：与吸顶条同一副玻璃语言，宽屏显示，窄屏让位给首屏 Hero 搜索（限定 .md-portal，避免串到管理端同名类） */
+.md-portal .md-toolbar__search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: clamp(160px, 22vw, 280px);
+  height: 33px;
+  padding: 0 7px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 10%, var(--md-border));
+  border-radius: 999px;
+  background: var(--md-surface);
+  color: var(--md-text-3);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.md-portal .md-toolbar__search:focus-within {
+  border-color: color-mix(in srgb, var(--md-primary) 48%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-primary) 12%, transparent);
+}
+.md-portal .md-toolbar__search > .md-icon { flex-shrink: 0; }
+.md-portal .md-toolbar__search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--md-text);
+  font-size: 12.5px;
+  font-family: inherit;
+}
+.md-portal .md-toolbar__search input::placeholder { color: var(--md-text-3); }
+.md-portal .md-toolbar__search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.md-portal .md-toolbar__search-clear {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--md-surface-2);
+  color: var(--md-text-3);
+  cursor: pointer;
+  transition: background-color .14s ease, color .14s ease;
+}
+.md-portal .md-toolbar__search-clear:hover { background: var(--md-primary-soft); color: var(--md-primary); }
 
 .md-sort {
   position: relative;
@@ -1191,7 +1243,7 @@
   .md-statsline { display: none; }
   .md-browse__head { align-items: center; }
 
-  .md-toolbar { top: 8px; border-radius: 14px; }
+  .md-portal .md-toolbar { top: 8px; border-radius: 14px; }
   /*
    * 窄屏工具条收成一行：页签按内容宽、排序与视图靠右。
    * 原来是「页签铺满第一行、下面再铺一行」，吸顶条白白高出一倍；
@@ -1199,6 +1251,8 @@
    */
   .md-tabs { flex: 0 1 auto; min-width: 0; max-width: 300px; }
   .md-toolbar__right { width: auto; margin-left: auto; }
+  /* 窄屏工具条只留页签 + 排序 + 视图，搜索交给首屏 Hero 那颗大搜索框 */
+  .md-portal .md-toolbar__search { display: none; }
 
   /*
    * 五个功能点排成一行，只留图标。
@@ -1270,7 +1324,7 @@
 
   /* 工具条一行：页签铺开、排序靠右；吸顶条矮一半，滚卡片时少挡内容 */
   .md-viewswitch { display: none; }
-  .md-toolbar { gap: 8px; }
+  .md-portal .md-toolbar { gap: 8px; }
   .md-tabs { flex: 1 1 auto; min-width: 0; }
   .md-tab { flex: 1 1 0; min-height: 36px; padding: 6px 8px; font-size: 13px; }
   .md-toolbar__right { width: auto; margin-left: auto; flex: 0 0 auto; }
@@ -1313,7 +1367,7 @@
   .md-feature__icon { width: 36px; height: 36px; }
 
   .md-browse { padding-top: 26px; }
-  .md-toolbar { padding: 6px; }
+  .md-portal .md-toolbar { padding: 6px; }
   .md-cards { padding-top: 14px; }
   .md-skel-grid { margin-top: 26px; }
 

@@ -16,7 +16,7 @@ const chrome = computed(() => route.meta.reader === true)
     全站唯一的滚动区。id 是给路由的 scrollBehavior 与滚动联动（scrollspy / 记住返回位置）用的，
     它们都拿这个元素当滚动容器，不再用 window。
   -->
-  <div id="md-view" class="md-view">
+  <div id="md-view" class="md-view" :class="{ 'md-view--has-topbar': chrome }">
     <router-view />
   </div>
   <SearchPanel v-if="chrome" />

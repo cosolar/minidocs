@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Icon from '@/user/components/Icon.vue'
+import ThemeToggle from '@/shared/components/ThemeToggle.vue'
 import { useSessionStore } from '@/user/stores/session'
 import { useSearchPanel } from '@/user/composables/useSearchPanel'
 import { useSettingsStore } from '@/shared/stores/settings'
@@ -129,17 +130,6 @@ async function logout() {
           <Icon name="search" :size="17" />
         </button>
 
-        <button
-          type="button"
-          class="md-icon-btn"
-          :title="themeLabel"
-          :aria-label="themeLabel"
-          :aria-pressed="isDark"
-          @click="toggleTheme"
-        >
-          <Icon :name="isDark ? 'sun' : 'moon'" :size="17" />
-        </button>
-
         <!-- 开源仓库：纯导航，用 a 而不是 button，保留新标签页与「复制链接地址」等原生行为 -->
         <a
           class="md-icon-btn"
@@ -162,7 +152,10 @@ async function logout() {
           </a>
         </template>
 
-        <div v-else ref="userRef" class="md-user">
+        <!-- 明暗开关贴着账号区，挨着头像 -->
+        <ThemeToggle :dark="isDark" :label="themeLabel" @toggle="toggleTheme" />
+
+        <div v-if="session.loggedIn" ref="userRef" class="md-user">
           <button
             type="button"
             class="md-avatar-btn"

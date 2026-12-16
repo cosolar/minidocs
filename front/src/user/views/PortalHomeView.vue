@@ -515,6 +515,28 @@ function switchView(mode: 'grid' | 'list') {
           </div>
 
           <div class="md-toolbar__right">
+            <!-- 宽屏工具条内的搜索：与首屏 Hero 搜索共用 keyword，输入即逐字防抖筛选 -->
+            <div class="md-toolbar__search" role="search">
+              <Icon name="search" :size="14" />
+              <input
+                v-model="keyword"
+                type="search"
+                placeholder="搜索知识库…"
+                autocomplete="off"
+                aria-label="搜索知识库"
+                @keydown.enter.prevent="goBrowse"
+              >
+              <button
+                v-if="keyword"
+                type="button"
+                class="md-toolbar__search-clear"
+                aria-label="清空搜索"
+                @click="keyword = ''"
+              >
+                <Icon name="close" :size="12" />
+              </button>
+            </div>
+
             <label class="md-sort" title="排序方式">
               <select v-model="sort" class="md-sort__select">
                 <option value="updated">最近更新</option>
