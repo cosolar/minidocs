@@ -150,6 +150,13 @@ public interface AccessService {
     Tenant requireTenant(Tenant tenant, KbAction action, LoginUser user);
 
     /**
+     * 组织管理员门（回收站治理：列出 / 还原 / 彻底删除已软删除的知识库）。
+     *
+     * <p>组织 OWNER / ADMIN 或平台管理员可通过；普通成员 403，非成员 404（不确认组织存在性）。</p>
+     */
+    void requireOrgAdmin(Tenant tenant, LoginUser user);
+
+    /**
      * 组织成员门：非成员一律 404，与「组织不存在」不可区分（§2.5）。
      *
      * <p>与 {@link #requireTenant} 的差别只有两点：不判具体动作、不留超管痕迹。成员门要跑在

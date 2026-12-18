@@ -7,8 +7,10 @@ import cn.minims.minidocs.doc.service.DocService;
 import cn.minims.minidocs.kb.dto.KbDtos.KbVO;
 import cn.minims.minidocs.kb.entity.KnowledgeBase;
 import cn.minims.minidocs.kb.service.KbCoverService;
+import cn.minims.minidocs.kb.service.KbRecycleService;
 import cn.minims.minidocs.kb.service.KnowledgeBaseService;
 import cn.minims.minidocs.support.MiniDocsTestBase;
+import cn.minims.minidocs.tenant.service.TenantService;
 import cn.minims.minidocs.user.entity.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,10 @@ class KbCoverFlowTest extends MiniDocsTestBase {
     private CoverAssetMigrator coverAssetMigrator;
     @Autowired
     private MiniDocsProperties properties;
+    @Autowired
+    private KbRecycleService recycleService;
+    @Autowired
+    private TenantService tenantService;
 
     @Test
     @DisplayName("上传落在平台目录，库表只记文件名，不写进 vault")
@@ -116,7 +122,7 @@ class KbCoverFlowTest extends MiniDocsTestBase {
     }
 
     @Test
-    @DisplayName("删库后清理该库的平台封面")
+    @DisplayName("删库进回收站时保留封面，彻底删除后才清理平台封面")
     void deletingKbRemovesCoverFiles() {
         Created created = createKb();
         String fileName = docService.uploadCover(created.kb().getId(), png(), created.actor());
@@ -125,7 +131,11 @@ class KbCoverFlowTest extends MiniDocsTestBase {
 
         kbService.deleteKnowledgeBase(created.kb().getId(), created.actor());
         runAfterCommitHooks();
+        assertThat(stored).as("回收站里的库还能还原，封面不能提前删掉").exists();
 
+        recycleService.purge(tenantService.ensurePersonalTenant(created.actor().id()),
+                created.kb().getId(), created.actor());
+        runAfterCommitHooks();
         assertThat(stored).doesNotExist();
     }
 

@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { kbApi, orgApi } from '@/admin/api'
+import { downloadKbExport, kbApi, orgApi } from '@/admin/api'
 import { portalKbUrl } from '@/shared/portal'
 import { appHref } from '@/shared/appBase'
 import { can } from '@/shared/api/caps'
@@ -10,6 +10,7 @@ import type { KbActionName, KbRosterVO, KbVO, OrgMemberVO } from '@/shared/api/t
 import ShareDialog from '@/admin/components/ShareDialog.vue'
 import KbRowActions from '@/admin/components/KbRowActions.vue'
 import KbSettingsDialog from '@/admin/components/KbSettingsDialog.vue'
+import ImportKbDialog from '@/admin/components/ImportKbDialog.vue'
 import AdminPageHeader from '@/admin/components/AdminPageHeader.vue'
 import MdIcon from '@/admin/components/MdIcon.vue'
 import { useIsMobile } from '@/admin/composables/useIsMobile'
@@ -66,6 +67,9 @@ const settingsKb = ref<KbVO | null>(null)
 
 const shareVisible = ref(false)
 const shareTarget = ref<KbVO | null>(null)
+
+/* 从压缩包导入新知识库：弹窗内先建库再走现有导入接口 */
+const importVisible = ref(false)
 
 /* --------------------------------------------------------------- 权限（两条正交轴） */
 const permVisible = ref(false)
@@ -191,13 +195,26 @@ async function onSettingsSaved() {
 
 async function remove(kb: KbVO) {
   await ElMessageBox.confirm(
-    `删除后磁盘目录 ${kb.directoryPath || `vaults/${kb.slug}`} 与全部分享链接将一并清除，且不可恢复。`,
+    `删除后知识库会移入回收站并保留 30 天，期间可随时还原；删除期间分享链接不可访问。`,
     `确认删除「${kb.name}」？`,
-    { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
+    { type: 'warning', confirmButtonText: '移入回收站', cancelButtonText: '取消' }
   )
   await kbApi.remove(kb.slug)
-  ElMessage.success('已删除')
+  ElMessage.success('已移入回收站')
   await load()
+}
+
+async function exportKb(kb: KbVO) {
+  try {
+    await downloadKbExport(kb.slug, `${kb.name || kb.slug}.zip`)
+  } catch (error) {
+    ElMessage.error((error as Error).message || '导出知识库失败')
+  }
+}
+
+async function onImported(kb: KbVO) {
+  await load()
+  router.push({ name: 'kb-workspace', params: { org: org.value, slug: kb.slug } })
 }
 
 async function toggleFavorite(kb: KbVO) {
@@ -391,6 +408,9 @@ watch(org, () => {
       description="集中管理组织内的知识库：建库、调整可见范围、维护名单，以及把内容公开到首页。"
     >
       <template #actions>
+        <el-button @click="importVisible = true">
+          <MdIcon name="upload" :size="14" />导入压缩包
+        </el-button>
         <el-button type="primary" @click="openCreate">
           <MdIcon name="plus" :size="14" />新建知识库
         </el-button>
@@ -575,6 +595,7 @@ watch(org, () => {
               @perms="openPerms(row)"
               @favorite="toggleFavorite(row)"
               @copy="copyUrl(portalUrl(row))"
+              @export="exportKb(row)"
               @remove="remove(row)"
             />
           </template>
@@ -642,6 +663,7 @@ watch(org, () => {
             @perms="openPerms(kb)"
             @favorite="toggleFavorite(kb)"
             @copy="copyUrl(portalUrl(kb))"
+            @export="exportKb(kb)"
             @remove="remove(kb)"
           />
         </article>
@@ -702,6 +724,7 @@ watch(org, () => {
               @perms="openPerms(kb)"
               @favorite="toggleFavorite(kb)"
               @copy="copyUrl(portalUrl(kb))"
+              @export="exportKb(kb)"
               @remove="remove(kb)"
             />
           </div>
@@ -738,6 +761,9 @@ watch(org, () => {
       :kb="settingsKb"
       @saved="onSettingsSaved"
     />
+
+    <!-- 从压缩包导入新知识库：建空库后复用现有 zip 导入接口 -->
+    <ImportKbDialog v-model="importVisible" @done="onImported" />
 
     <!-- 分享：与文档工作区共用一个面板（同一套有效期 / 密码 / 撤销，规范 §2.4） -->
     <ShareDialog

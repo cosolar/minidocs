@@ -22,6 +22,7 @@ defineEmits<{
   perms: []
   favorite: []
   copy: []
+  export: []
   remove: []
 }>()
 
@@ -61,6 +62,9 @@ const showPerms = computed(() => kbCan('KB_MEMBER_MANAGE') || kbCan('KB_SET_VISI
           </el-dropdown-item>
           <el-dropdown-item @click="$emit('copy')">
             <MdIcon name="link" :size="14" />复制阅读页链接
+          </el-dropdown-item>
+          <el-dropdown-item @click="$emit('export')">
+            <MdIcon name="download" :size="14" />导出压缩包
           </el-dropdown-item>
           <el-dropdown-item v-if="kbCan('KB_DELETE')" divided @click="$emit('remove')">
             <MdIcon name="trash" :size="14" />删除
@@ -118,6 +122,9 @@ const showPerms = computed(() => kbCan('KB_MEMBER_MANAGE') || kbCan('KB_SET_VISI
           </el-dropdown-item>
           <el-dropdown-item @click="$emit('copy')">
             <MdIcon name="link" :size="14" />复制阅读页链接
+          </el-dropdown-item>
+          <el-dropdown-item @click="$emit('export')">
+            <MdIcon name="download" :size="14" />导出压缩包
           </el-dropdown-item>
           <el-dropdown-item v-if="kbCan('KB_DELETE')" divided @click="$emit('remove')">
             <MdIcon name="trash" :size="14" />删除

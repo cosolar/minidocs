@@ -627,3 +627,100 @@ export interface CaptchaTicketVO {
   ticket: string
   expiresIn: number
 }
+
+/** 回收站条目：{@code slug} 是删除前的原 slug，{@code expiresAt} 到期后自动彻底清除。 */
+export interface RecycleKbVO {
+  id: number
+  name: string
+  slug: string
+  description?: string
+  docCount: number
+  deletedAt?: string
+  expiresAt?: string
+}
+
+/* ------------------------------------------------------------------ 整站备份 */
+export interface BackupConfigVO {
+  enabled: boolean
+  cron: string
+  keepCount: number
+  nextRunAt?: string
+  running: boolean
+}
+
+export interface BackupVO {
+  id: number
+  filename: string
+  sizeBytes: number
+  kbCount: number
+  docCount: number
+  triggerType: string
+  status: string
+  message?: string
+  createdAt: string
+  exists: boolean
+}
+
+export interface BackupStatusVO {
+  running: boolean
+  phase?: string
+  startedAt?: string
+  triggerType?: string
+  lastMessage?: string
+  lastSuccess?: boolean
+  finishedAt?: string
+}
+
+export interface BackupTenantVO {
+  id: number
+  slug: string
+  name: string
+  personal: boolean
+}
+
+export interface BackupPreviewItem {
+  index: number
+  name: string
+  slug?: string
+  originalTenantName?: string
+  description?: string
+  docCount: number
+  sourceType?: string
+  conflict: boolean
+  conflictKbId?: number
+  conflictName?: string
+  conflictReason?: string
+}
+
+export interface BackupPreviewVO {
+  source: string
+  backupId?: number
+  uploadToken?: string
+  filename?: string
+  appVersion?: string
+  createdAt?: string
+  siteName?: string
+  kbCount: number
+  docCount: number
+  targetTenantId: number
+  targetTenantName: string
+  items: BackupPreviewItem[]
+}
+
+export interface BackupRestoreItemResult {
+  index: number
+  name: string
+  action: string
+  kbId?: number
+  slug?: string
+  success: boolean
+  message?: string
+}
+
+export interface BackupRestoreResultVO {
+  created: number
+  overwritten: number
+  failed: number
+  items: BackupRestoreItemResult[]
+  warnings: string[]
+}

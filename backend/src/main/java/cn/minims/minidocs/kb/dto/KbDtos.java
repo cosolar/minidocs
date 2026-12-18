@@ -283,6 +283,16 @@ public final class KbDtos {
                     message = "封面地址必须以 http:// 或 https:// 开头") String url) {
     }
 
+    /**
+     * 回收站条目。
+     *
+     * <p>{@code slug} 是删除前的原 slug（软删时库里存的是占位值）；{@code expiresAt} 到期后
+     * 由定时任务彻底清除。</p>
+     */
+    public record RecycleKbVO(Long id, String name, String slug, String description, int docCount,
+                              LocalDateTime deletedAt, LocalDateTime expiresAt) {
+    }
+
     /** 名单条目。{@code orgMember=false} 表示这行当前不产生任何权利（§9），UI 应提示而非静默。 */
     public record RosterEntryVO(Long userId, String username, String displayName, String role,
                                 Long grantedBy, boolean orgMember, LocalDateTime createdAt) {

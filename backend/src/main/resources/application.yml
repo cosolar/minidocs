@@ -24,10 +24,12 @@ spring:
     type: com.alibaba.druid.pool.DruidDataSource
   servlet:
     multipart:
-      # 这两个是 Tomcat 层的闸门，必须比 minidocs.import-max-size 宽松：否则超限的请求在进入
-      # Controller 之前就被 413 掉，业务侧那句「导入内容超过 50MB 限制」根本没机会说出口。
-      max-file-size: 50MB
-      max-request-size: 60MB
+      # 这两个是 Tomcat 层的闸门，必须比业务限制宽松：否则超限的请求在进入 Controller 之前
+      # 就被 413 掉，业务侧那句「导入内容超过 50MB 限制」根本没机会说出口。
+      # 备份还原允许上传更大的整站备份包（业务层由 minidocs.backup-max-upload-size 再卡一道），
+      # 因此这里按 1GB 放行；普通导入 / 图片上传的超限仍由各自业务校验给出明确提示。
+      max-file-size: 1024MB
+      max-request-size: 1024MB
   # 关闭 Spring Boot 默认静态资源映射（classpath:/static、/public 等）：
   # 前端产物由 WebMvcConfig 显式映射（/assets/** 长缓存、/** 协商缓存）；
   # 若保留默认映射，它同样注册 /**，注册顺序会与自定义映射相互覆盖，首页解析结果不确定。

@@ -26,6 +26,10 @@ public class VaultDirInitializer implements ApplicationContextInitializer<Config
             Files.createDirectories(root.resolve("logs"));
             // 封面等平台元数据不放在 vaults 下，启动时先把目录准备好
             Files.createDirectories(root.resolve("platform").resolve("covers"));
+            // 备份包同样独立于 vaults 之外
+            Files.createDirectories(root.resolve("backups"));
+            // 回收站：软删除的知识库目录暂存在这里
+            Files.createDirectories(root.resolve("trash"));
         } catch (IOException e) {
             throw new UncheckedIOException("无法创建应用数据目录：" + root, e);
         }

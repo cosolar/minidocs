@@ -92,6 +92,17 @@ public class MiniDocsProperties {
     /** 目录层级上限 */
     private int maxDepth = 6;
 
+    /**
+     * 备份包上传上限（从其他站点迁移还原时使用）。
+     *
+     * <p>与 {@code spring.servlet.multipart.max-file-size} 配套：Tomcat 层先放行，
+     * 业务层再按这里的大小给出明确提示。</p>
+     */
+    private long backupMaxUploadSize = 1024L * 1024 * 1024;
+
+    /** 备份包解压后的总体积上限（防「小包解出几十 GB」的压缩炸弹） */
+    private long backupMaxUncompressedSize = 4L * 1024 * 1024 * 1024;
+
     private int renderCacheSize = 50;
     private int treeCacheSize = 20;
 
@@ -130,6 +141,29 @@ public class MiniDocsProperties {
     public Path siteDir() {
         return vaultRoot().resolve("site");
     }
+
+    /**
+     * 备份目录：VAULT_HOME/backups。
+     *
+     * <p>独立于 {@code vaults/} 之外：备份压缩包不是任何知识库的内容，
+     * 不能被目录树扫描、导入或删库连带清理。</p>
+     */
+    public Path backupsDir() {
+        return vaultRoot().resolve("backups");
+    }
+
+    /**
+     * 回收站目录：VAULT_HOME/trash。
+     *
+     * <p>软删除的知识库目录挪到这里（{@code trash/kb-{id}}），同样独立于 {@code vaults/} 之外：
+     * 不能被目录树扫描到，也不会被新建的同 slug 知识库覆盖。</p>
+     */
+    public Path trashDir() {
+        return vaultRoot().resolve("trash");
+    }
+
+    /** 回收站保留天数：到期由定时任务彻底清除 */
+    private int recycleRetentionDays = 30;
 
     public Path logsDir() {
         return vaultRoot().resolve("logs");

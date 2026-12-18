@@ -91,8 +91,16 @@ public interface KnowledgeBaseService extends IService<KnowledgeBase> {
      */
     GitSyncVO gitCommitPush(Long id, GitSyncRequest request, LoginUser actor);
 
-    /** 删除知识库（目录 + 记录 + 级联分享）。 */
+    /** 删除知识库：软删除进回收站（内容移到 VAULT_HOME/trash，可在保留期内还原）。 */
     void deleteKnowledgeBase(Long id, LoginUser actor);
+
+    /**
+     * 把单个知识库的内容导出为 zip（只含文档与资源，不含 {@code .git}）。
+     *
+     * <p>结构与 {@code vaults/o{tenantId}/{slug}} 内一致，可直接用现有的导入能力
+     * （压缩包导入 / 导入为新知识库）还原到任意知识库。</p>
+     */
+    void exportZip(Long kbId, LoginUser actor, java.io.OutputStream out);
 
     boolean switchFavorite(Long kbId, LoginUser actor, boolean favorite);
 

@@ -36,6 +36,9 @@ public class AsyncConfig implements AsyncConfigurer {
     /** 发信用的执行器名，命名理由同上。 */
     public static final String MAIL_EXECUTOR = "minidocsMailExecutor";
 
+    /** 手动备份用的执行器名。单线程串行，避免两次备份同时压缩同一批文件。 */
+    public static final String BACKUP_EXECUTOR = "minidocsBackupExecutor";
+
     @Bean(name = GIT_EXECUTOR)
     public ThreadPoolTaskExecutor gitExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -74,6 +77,26 @@ public class AsyncConfig implements AsyncConfigurer {
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(false);
         // 没发出去的验证邮件不追：账号会停在未验证状态，用户点「重新发送」就能补上
+        executor.setAwaitTerminationSeconds(0);
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 手动备份池：单线程 + 队列 1。
+     *
+     * <p>备份是「整站打包」这类重 IO 操作，同一时刻只该跑一个；真正的并发保护在
+     * {@code BackupService} 的锁上，这里只负责让 HTTP 线程立即返回。</p>
+     */
+    @Bean(name = BACKUP_EXECUTOR)
+    public ThreadPoolTaskExecutor backupExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(1);
+        executor.setThreadNamePrefix("minidocs-backup-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(false);
         executor.setAwaitTerminationSeconds(0);
         executor.initialize();
         return executor;

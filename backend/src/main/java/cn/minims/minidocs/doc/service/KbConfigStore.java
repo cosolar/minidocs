@@ -148,6 +148,25 @@ public class KbConfigStore {
         }
     }
 
+    /**
+     * 导出库级配置为可序列化的原始 JSON 对象（整站备份用）。
+     *
+     * <p>没有配置时返回空 Map，备份包里不会多出一份空壳。</p>
+     */
+    public Map<String, Object> export(Path root) {
+        return toJsonMap(load(root).config());
+    }
+
+    /**
+     * 从备份还原库级配置：整份替换，空对象等价于清除。
+     *
+     * <p>走 {@link #fromJsonMap} 重新解析一次，备份文件里多余或坏掉的键会被丢弃，
+     * 不会原样写进数据库。</p>
+     */
+    public void restore(Path root, Map<String, Object> raw) {
+        write(root, fromJsonMap(raw));
+    }
+
     /** 记录 → 缓存戳；时间为空只能是脏数据，按「无配置」处理。 */
     private static String stampOf(KbConfigEntity row) {
         String stamp = TimeUtil.format(row.getUpdatedAt());

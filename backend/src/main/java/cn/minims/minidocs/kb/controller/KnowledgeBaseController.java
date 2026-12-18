@@ -20,8 +20,11 @@ import cn.minims.minidocs.kb.service.KbMemberService;
 import cn.minims.minidocs.kb.service.KnowledgeBaseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +36,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -89,11 +94,25 @@ public class KnowledgeBaseController {
         return ApiResponse.ok(knowledgeBaseService.update(locate(slug), request, UserContext.require()));
     }
 
-    @Operation(summary = "删除知识库")
+    @Operation(summary = "删除知识库（移入回收站）")
     @DeleteMapping("/{slug}")
     public ApiResponse<Void> delete(@PathVariable String org, @PathVariable String slug) {
         knowledgeBaseService.deleteKnowledgeBase(locate(slug), UserContext.require());
         return ApiResponse.ok();
+    }
+
+    @Operation(summary = "导出知识库压缩包（正文与资源，可用于迁移到其他知识库）")
+    @GetMapping("/{slug}/export")
+    public void export(@PathVariable String org, @PathVariable String slug,
+                       HttpServletResponse response) throws IOException {
+        Long kbId = locate(slug);
+        KbVO kb = knowledgeBaseService.detail(kbId, UserContext.require());
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(kb.slug() + ".zip", StandardCharsets.UTF_8)
+                .build();
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, disposition.toString());
+        response.setContentType("application/zip");
+        knowledgeBaseService.exportZip(kbId, UserContext.require(), response.getOutputStream());
     }
 
     @Operation(summary = "云端库工作副本状态（改动数 / 领先落后 / HEAD）")

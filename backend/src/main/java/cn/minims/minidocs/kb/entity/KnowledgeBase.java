@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -94,6 +95,25 @@ public class KnowledgeBase {
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
+
+    /**
+     * 逻辑删除标记：0 正常 / 1 在回收站。
+     *
+     * <p>用 {@code @TableLogic} 让所有 BaseMapper 查询自动补 {@code deleted = 0}，
+     * 回收站里的库对列表、权限判定、门户、分享全部不可见；回收站自己的列表 / 还原 / 彻底删除
+     * 走 {@link cn.minims.minidocs.kb.mapper.KnowledgeBaseMapper} 上的自定义 SQL。</p>
+     */
+    @TableLogic(value = "0", delval = "1")
+    private Integer deleted;
+
+    /** 移入回收站的时间；到期后由定时任务彻底清除 */
+    private LocalDateTime deletedAt;
+
+    /** 移入回收站前的 slug（软删时 slug 会被改成占位值以释放唯一索引） */
+    private String deletedSlug;
+
+    /** 移入回收站时的库级配置 JSON（原配置行随软删一起删除） */
+    private String deletedConfig;
 
     public boolean isPublic() {
         return VISIBILITY_PUBLIC.equalsIgnoreCase(visibility);

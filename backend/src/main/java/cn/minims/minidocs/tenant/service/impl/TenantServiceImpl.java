@@ -52,6 +52,7 @@ public class TenantServiceImpl extends ServiceImpl<TenantMapper, Tenant> impleme
     private final KnowledgeBaseMapper kbMapper;
     private final UserService userService;
     private final AccessService accessService;
+    private final cn.minims.minidocs.kb.service.KbRecycleService kbRecycleService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -266,6 +267,8 @@ public class TenantServiceImpl extends ServiceImpl<TenantMapper, Tenant> impleme
             throw BizException.of(ErrorCode.TENANT_NOT_EMPTY,
                     "组织下仍有 " + remaining + " 个知识库，请先迁移或删除");
         }
+        // 组织删除时一并清掉回收站：否则软删除的知识库行与 trash 目录会永远留在磁盘上
+        kbRecycleService.purgeTenant(tenant.getId());
         removeById(tenant.getId());
         deleteSlugAliases(tenant.getId());
         memberMapper.delete(Wrappers.<TenantMember>lambdaQuery()

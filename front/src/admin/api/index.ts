@@ -1,11 +1,14 @@
-import { request } from './http'
+import { request, TOKEN_KEY } from './http'
 import { kbPath, kbUrl, orgPath } from './context'
+import { API_BASE } from '@/shared/appBase'
 import type {
   AdminUserVO, ApiTokenCreatedVO, ApiTokenVO, AuditVO, DiscoverOrgVO, DocContentVO, DocNode, DocSaveVO,
   GitStatusVO, GitSyncVO, ImportResult,
   KbConfigVO, KbDisplay, KbRosterVO, KbVO, LockVO,
   LoginResponse, MeVO, OrgMemberVO, OrgVO, PageResult, PathChangeVO, JoinRequestVO, RenderVO,
-  ShareVO, SiteConfig, SiteMailVO, CaptchaChallengeVO, CaptchaPickVO, StatsVO, UserVO
+  ShareVO, SiteConfig, SiteMailVO, CaptchaChallengeVO, CaptchaPickVO, StatsVO, UserVO,
+  BackupConfigVO, BackupVO, BackupStatusVO, BackupTenantVO, BackupPreviewVO, BackupRestoreResultVO,
+  RecycleKbVO
 } from '@/shared/api/types'
 import type { ThemePack } from '@/shared/readerTheme'
 
@@ -132,6 +135,8 @@ export const kbApi = {
   saveDisplay: (kbSlug: string, showMdSuffix: boolean) =>
     request<KbDisplay>({ url: `${kbPath(kbSlug)}/config/display`, method: 'put', data: { showMdSuffix } }),
   remove: (kbSlug: string) => request<void>({ url: `${kbPath(kbSlug)}`, method: 'delete' }),
+  /** 导出单库压缩包（正文与资源，不含 .git）：原生 fetch 下载，见 downloadKbExport */
+  exportUrl: (kbSlug: string) => kbUrl(kbSlug, '/export'),
   favorite: (kbSlug: string, favored: boolean) =>
     request<{ favored: boolean }>({ url: `${kbPath(kbSlug)}/favorite`, method: favored ? 'delete' : 'post' }),
   uploadCover: (kbSlug: string, file: File) => {
@@ -428,6 +433,86 @@ export const themeApi = {
   uninstall: (id: string) =>
     request<void>({ url: `/platform/site/themes/${encodeURIComponent(id)}`, method: 'delete' }),
   reseed: () => request<ThemePack[]>({ url: '/platform/site/themes/reseed', method: 'post' })
+}
+
+/* ------------------------------------------------------------------ 回收站 */
+/** 组织回收站：列表 / 还原 / 彻底删除 / 清空（仅组织管理员，后端 requireOrgAdmin）。 */
+export const recycleApi = {
+  list: () => request<RecycleKbVO[]>({ url: `${orgPath()}/recycle-bin` }),
+  restore: (id: number) => request<RecycleKbVO>({ url: `${orgPath()}/recycle-bin/${id}/restore`, method: 'post' }),
+  remove: (id: number) => request<void>({ url: `${orgPath()}/recycle-bin/${id}`, method: 'delete' }),
+  empty: () => request<{ removed: number }>({ url: `${orgPath()}/recycle-bin`, method: 'delete' })
+}
+
+/* ------------------------------------------------------------------ 整站备份 */
+/**
+ * 整站备份：策略读写、手动备份、列表 / 下载 / 删除、还原预览与执行。
+ *
+ * <p>全部挂在 {@code /platform/backups}（平台管理员）。下载走原生 fetch 而不是 axios：
+ * 接口返回的是压缩包二进制，axios 拦截器按 {@code {code,message,data}} 解包会把文件体吃掉；
+ * 用 fetch 才能自己带 Authorization 头、自己处理错误提示与 blob 保存。</p>
+ */
+export const backupApi = {
+  getConfig: () => request<BackupConfigVO>({ url: '/platform/backups/config' }),
+  updateConfig: (patch: { enabled?: boolean; cron?: string; keepCount?: number }) =>
+    request<BackupConfigVO>({ url: '/platform/backups/config', method: 'put', data: patch }),
+  list: () => request<BackupVO[]>({ url: '/platform/backups' }),
+  status: () => request<BackupStatusVO>({ url: '/platform/backups/status' }),
+  run: () => request<BackupStatusVO>({ url: '/platform/backups/run', method: 'post' }),
+  remove: (id: number) => request<void>({ url: `/platform/backups/${id}`, method: 'delete' }),
+  tenants: () => request<BackupTenantVO[]>({ url: '/platform/backups/tenants' }),
+  inspectStored: (id: number, targetTenantId: number) =>
+    request<BackupPreviewVO>({
+      url: `/platform/backups/${id}/inspect?targetTenantId=${targetTenantId}`, method: 'post'
+    }),
+  inspectUpload: (file: File, targetTenantId: number) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('targetTenantId', String(targetTenantId))
+    return request<BackupPreviewVO>({
+      url: '/platform/backups/inspect', method: 'post', data: form,
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+  restore: (data: { uploadToken?: string; backupId?: number; targetTenantId: number; strategy: string }) =>
+    request<BackupRestoreResultVO>({ url: '/platform/backups/restore', method: 'post', data })
+}
+
+/** 下载备份文件：原生 fetch + blob，成功后由浏览器保存到本地。 */
+export async function downloadBackup(id: number, filename: string): Promise<void> {
+  await downloadWithAuth(`${API_BASE}/platform/backups/${id}/download`, filename, '备份下载失败')
+}
+
+/** 导出单个知识库压缩包：与下载备份同一套 fetch + blob 逻辑。 */
+export async function downloadKbExport(kbSlug: string, filename: string): Promise<void> {
+  await downloadWithAuth(kbUrl(kbSlug, '/export'), filename, '导出知识库失败')
+}
+
+/** 带登录态下载二进制文件（axios 拦截器会把二进制当 JSON 解包，所以这里直接用 fetch）。 */
+async function downloadWithAuth(url: string, filename: string, fallbackMessage: string): Promise<void> {
+  const token = localStorage.getItem(TOKEN_KEY)
+  const response = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  })
+  if (!response.ok) {
+    let message = fallbackMessage
+    try {
+      const body = await response.json()
+      if (body?.message) message = body.message
+    } catch {
+      /* 非 JSON 错误体：保留默认文案 */
+    }
+    throw new Error(message)
+  }
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
 }
 
 /* 全局搜索面板（Ctrl/⌘+K）在门户与管理台共用同一份，走 {@code user/api} 的 searchApi：

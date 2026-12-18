@@ -207,6 +207,17 @@ public class AccessServiceImpl implements AccessService {
     }
 
     @Override
+    public void requireOrgAdmin(Tenant tenant, LoginUser user) {
+        requireMember(tenant, user);
+        if (isSuperAdmin(user)) {
+            return;
+        }
+        if (!roleOf(tenant, user).orgAdmin()) {
+            throw BizException.forbidden("仅组织管理员可以执行该操作");
+        }
+    }
+
+    @Override
     public Tenant requireMember(Tenant tenant, LoginUser user) {
         if (tenant == null) {
             throw BizException.notFound("组织不存在");

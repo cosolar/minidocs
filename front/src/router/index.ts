@@ -137,6 +137,12 @@ const router = createRouter({
           name: 'platform-site',
           component: () => import('@/admin/views/SiteSettingsView.vue'),
           meta: { admin: true, platformAdmin: true, title: '站点设置' }
+        },
+        {
+          path: 'platform/backups',
+          name: 'platform-backups',
+          component: () => import('@/admin/views/BackupView.vue'),
+          meta: { admin: true, platformAdmin: true, title: '数据备份' }
         }
       ]
     },
@@ -149,6 +155,7 @@ const router = createRouter({
         { path: 'overview', name: 'overview', component: () => import('@/admin/views/OverviewView.vue'), meta: { admin: true, title: '系统概览' } },
         { path: 'kbs', name: 'kbs', component: () => import('@/admin/views/KbManageView.vue'), meta: { admin: true, title: '知识库管理' } },
         { path: 'shares', name: 'shares', component: () => import('@/admin/views/ShareManageView.vue'), meta: { admin: true, title: '分享管理' } },
+        { path: 'recycle-bin', name: 'recycle-bin', component: () => import('@/admin/views/RecycleBinView.vue'), meta: { admin: true, title: '回收站' } },
         /**
          * 组织设置与审计的门槛在**组织内**（后端按动作向量裁决），与平台角色无关，所以路由表
          * 这里不加任何 gate：组件读组织详情出参上的 {@code myPermissions} 收敛可操作项，

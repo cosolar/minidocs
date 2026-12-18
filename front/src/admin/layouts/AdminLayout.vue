@@ -121,9 +121,10 @@ const navGroups = computed(() => {
    * 非平台管理员连入口都不给 —— 点进去也只会被守卫弹回工作区。
    */
   const siteItems = auth.isPlatformAdmin
-    ? [{
-        name: 'platform-site', label: '站点设置', icon: 'settings', path: '/platform/site', tone: 'orange'
-      }]
+    ? [
+        { name: 'platform-site', label: '站点设置', icon: 'settings', path: '/platform/site', tone: 'orange' },
+        { name: 'platform-backups', label: '数据备份', icon: 'save', path: '/platform/backups', tone: 'teal' }
+      ]
     : []
   const portalItem = { name: 'portal', label: '打开首页', icon: 'external', path: '/', tone: 'green' }
   const slug = contextOrg.value
@@ -138,9 +139,13 @@ const navGroups = computed(() => {
   const orgItems = [
     { name: 'overview', label: '系统概览', icon: 'grid', path: at('overview'), tone: 'blue' },
     { name: 'kbs', label: '知识库管理', icon: 'books', path: at('kbs'), tone: 'teal' },
-    { name: 'shares', label: '分享管理', icon: 'share', path: at('shares'), tone: 'violet' },
-    { name: 'org-settings', label: '组织设置', icon: 'building', path: at('settings'), tone: 'amber' }
+    { name: 'shares', label: '分享管理', icon: 'share', path: at('shares'), tone: 'violet' }
   ]
+  if (orgCan('TENANT_MEMBER_MANAGE')) {
+    // 回收站只对组织管理员开放（后端 requireOrgAdmin 同一口径），普通成员不给入口
+    orgItems.push({ name: 'recycle-bin', label: '回收站', icon: 'trash', path: at('recycle-bin'), tone: 'rose' })
+  }
+  orgItems.push({ name: 'org-settings', label: '组织设置', icon: 'building', path: at('settings'), tone: 'amber' })
   if (orgCan('AUDIT_READ')) {
     orgItems.push({
       name: 'audit', label: '审计日志', icon: 'clock', path: at('audit'), tone: 'rose'

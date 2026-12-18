@@ -7,6 +7,7 @@ import cn.minims.minidocs.common.context.LoginUser;
 import cn.minims.minidocs.common.event.KnowledgeBaseDeletedEvent;
 import cn.minims.minidocs.common.exception.BizException;
 import cn.minims.minidocs.common.util.CryptoUtil;
+import cn.minims.minidocs.common.util.JsonUtil;
 import cn.minims.minidocs.common.util.SlugUtil;
 import cn.minims.minidocs.common.util.StorageKey;
 import cn.minims.minidocs.common.util.TimeUtil;
@@ -31,6 +32,7 @@ import cn.minims.minidocs.kb.mapper.KbFavoriteMapper;
 import cn.minims.minidocs.kb.mapper.KbMemberMapper;
 import cn.minims.minidocs.kb.mapper.KnowledgeBaseMapper;
 import cn.minims.minidocs.kb.service.KnowledgeBaseService;
+import cn.minims.minidocs.doc.service.KbConfigStore;
 import cn.minims.minidocs.doc.service.VaultFileService;
 import cn.minims.minidocs.permission.AccessService;
 import cn.minims.minidocs.permission.KbAction;
@@ -55,7 +57,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -82,6 +87,7 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
     private final KbFavoriteMapper favoriteMapper;
     private final KbMemberMapper kbMemberMapper;
     private final VaultFileService vaultFileService;
+    private final KbConfigStore kbConfigStore;
     private final UserService userService;
     private final TenantService tenantService;
     private final AccessService accessService;
@@ -584,11 +590,120 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
     @Transactional(rollbackFor = Exception.class)
     public void deleteKnowledgeBase(Long id, LoginUser actor) {
         KnowledgeBase kb = accessService.requireKb(id, KbAction.KB_DELETE, actor);
-        purge(kb);
+        softDelete(kb);
         // 删完 kb_id 就是空引用：把名字与 storage_key 钉在 detail 里，事后才查得到删的是哪个库
         auditService.record(KbAction.KB_DELETE, actor.id(), kb.getTenantId(), kb.getId(), null,
                 Map.of("name", kb.getName(), "slug", String.valueOf(kb.getSlug()),
-                        "storageKey", String.valueOf(kb.getStorageKey())));
+                        "storageKey", String.valueOf(kb.getStorageKey()), "recycled", true));
+    }
+
+    /**
+     * 软删除进回收站：行保留（deleted=1）、原 slug 换成占位值释放唯一索引、
+     * 库级配置暂存到 deleted_config 并删掉配置行；目录在事务提交后挪到 VAULT_HOME/trash/kb-{id}。
+     *
+     * <p>提交后才搬目录：回滚时库与内容都还在原位；搬移失败只记日志，还原时还能从原路径兜底找回。</p>
+     */
+    private void softDelete(KnowledgeBase kb) {
+        Path root = vaultFileService.rootOf(kb.getStorageKey());
+        String configJson = null;
+        try {
+            Map<String, Object> config = kbConfigStore.export(root);
+            if (!config.isEmpty()) {
+                configJson = JsonUtil.toJson(config);
+            }
+        } catch (Exception e) {
+            log.warn("软删除时导出库级配置失败 kbId={}", kb.getId(), e);
+        }
+        int updated = baseMapper.softDelete(kb.getId(), TimeUtil.now(), configJson, "__deleted-" + kb.getId());
+        if (updated == 0) {
+            throw BizException.notFound("知识库不存在");
+        }
+        // 配置行随事务删掉：同 slug 的新库不能继承旧配置；内容已暂存在 deleted_config
+        vaultFileService.deleteConfig(kb.getStorageKey());
+        moveRootToTrashWhenCommitted(kb.getId(), root);
+        log.info("知识库移入回收站 id={} slug={} storageKey={}", kb.getId(), kb.getSlug(), kb.getStorageKey());
+    }
+
+    private void moveRootToTrashWhenCommitted(Long kbId, Path root) {
+        Runnable task = () -> {
+            try {
+                if (!Files.exists(root)) {
+                    return;
+                }
+                Path trash = properties.trashDir().resolve("kb-" + kbId);
+                Files.createDirectories(trash.getParent());
+                if (Files.exists(trash)) {
+                    deleteDirRecursively(trash);
+                }
+                try {
+                    Files.move(root, trash, StandardCopyOption.ATOMIC_MOVE);
+                } catch (IOException atomicFailed) {
+                    Files.move(root, trash, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (Exception e) {
+                log.error("知识库目录移入回收站失败 kbId={} root={}", kbId, root, e);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
+    private static void deleteDirRecursively(Path target) throws IOException {
+        if (!Files.exists(target)) {
+            return;
+        }
+        try (java.util.stream.Stream<Path> walk = Files.walk(target)) {
+            List<Path> ordered = walk.sorted(java.util.Comparator.reverseOrder()).toList();
+            for (Path path : ordered) {
+                Files.deleteIfExists(path);
+            }
+        }
+    }
+
+    @Override
+    public void exportZip(Long kbId, LoginUser actor, java.io.OutputStream out) {
+        KnowledgeBase kb = accessService.requireKb(kbId, KbAction.KB_VIEW, actor);
+        Path root = vaultFileService.rootOf(kb.getStorageKey());
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out, java.nio.charset.StandardCharsets.UTF_8)) {
+            if (!Files.isDirectory(root)) {
+                return;
+            }
+            Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<>() {
+                @Override
+                public java.nio.file.FileVisitResult preVisitDirectory(Path dir,
+                                                                       java.nio.file.attribute.BasicFileAttributes attrs) {
+                    if (dir != root && ".git".equals(dir.getFileName().toString())) {
+                        return java.nio.file.FileVisitResult.SKIP_SUBTREE;
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFile(Path file,
+                                                               java.nio.file.attribute.BasicFileAttributes attrs)
+                        throws IOException {
+                    if (attrs.isSymbolicLink() || !attrs.isRegularFile()) {
+                        return java.nio.file.FileVisitResult.CONTINUE;
+                    }
+                    String rel = root.relativize(file).toString().replace('\\', '/');
+                    zip.putNextEntry(new java.util.zip.ZipEntry(rel));
+                    Files.copy(file, zip);
+                    zip.closeEntry();
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            log.warn("导出知识库失败 kbId={}", kbId, e);
+            throw BizException.of(ErrorCode.SERVER_ERROR, "导出知识库失败，请重试");
+        }
     }
 
     @Override
@@ -772,14 +887,15 @@ public class KnowledgeBaseServiceImpl extends ServiceImpl<KnowledgeBaseMapper, K
     // ------------------------------------------------------------------ 内部实现
 
     private void purge(KnowledgeBase kb) {
-        removeById(kb.getId());
+        // 物理删除：removeById 在 @TableLogic 下只会再打一次逻辑删除标记
+        baseMapper.hardDeleteById(kb.getId());
         favoriteMapper.delete(Wrappers.<KbFavorite>lambdaQuery().eq(KbFavorite::getKbId, kb.getId()));
         kbMemberMapper.delete(Wrappers.<KbMember>lambdaQuery().eq(KbMember::getKbId, kb.getId()));
         // 配置行随事务删：库没删成功时它跟着回滚，与目录（提交后才删）的方向相反是有意的
         vaultFileService.deleteConfig(kb.getStorageKey());
         eventPublisher.publishEvent(new KnowledgeBaseDeletedEvent(kb.getId()));
         deleteRootWhenCommitted(kb.getStorageKey());
-        log.info("删除知识库 id={} slug={} storageKey={}", kb.getId(), kb.getSlug(), kb.getStorageKey());
+        log.info("彻底删除知识库 id={} slug={} storageKey={}", kb.getId(), kb.getSlug(), kb.getStorageKey());
     }
 
     /**
