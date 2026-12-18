@@ -513,8 +513,12 @@
  */
 .md-portal .md-toolbar {
   position: sticky;
-  /* 顶栏是 fixed 悬浮层，吸顶位置要让过它，否则工具条会被藏在玻璃下面 */
-  top: calc(var(--md-topbar-height) + 2px);
+  /*
+   * 滚动容器 .md-view--has-topbar 已经有 padding-top = 顶栏高度，sticky 的 top 是相对
+   * 内容盒（padding 内侧）计算的，所以这里只能写 2px；再叠加顶栏高度会让工具条离视口
+   * 顶部变成「顶栏 + padding + top」，中间空出一条能看到卡片的缝。
+   */
+  top: 2px;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -1243,7 +1247,7 @@
   .md-statsline { display: none; }
   .md-browse__head { align-items: center; }
 
-  .md-portal .md-toolbar { top: calc(var(--md-topbar-height) + 2px); border-radius: 14px; }
+  .md-portal .md-toolbar { top: 2px; border-radius: 14px; }
   /*
    * 窄屏工具条收成一行：页签按内容宽、排序与视图靠右。
    * 原来是「页签铺满第一行、下面再铺一行」，吸顶条白白高出一倍；
