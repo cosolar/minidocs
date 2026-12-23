@@ -15,7 +15,7 @@ name: minidocs
 
 services:
   app:
-    image: ${IMAGE_TAG:-minidocs:1.2.33}
+    image: ${IMAGE_TAG:-minidocs:1.2.34}
     container_name: minidocs-app
     restart: unless-stopped
     environment:
