@@ -758,7 +758,7 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform .6s ease;
+  transition: transform .6s ease, filter .25s ease;
 }
 .md-card:hover .md-card__cover-img { transform: scale(1.04); }
 .md-card__cover-art {

@@ -18,6 +18,8 @@ const session = useSessionStore()
 const settings = useSettingsStore()
 const site = useSiteStore()
 const portalTheme = computed(() => resolvePortalTheme(settings.value.portalTheme, site.value.portalTheme))
+/** 封面主题色滤镜默认开启，访客可在主题面板里单独关闭 */
+const coverFilter = computed(() => settings.value.portalCoverFilter !== false)
 
 const home = ref<PortalHomeVO | null>(null)
 const loading = ref(true)
@@ -259,7 +261,7 @@ function switchView(mode: 'grid' | 'list') {
 
 <template>
   <!-- 首屏骨架：Hero、能力条与卡片按真实尺寸占位，加载完成时页面不跳 -->
-  <div v-if="loading" class="md-portal" :data-portal-theme="portalTheme" aria-busy="true" aria-label="加载中">
+  <div v-if="loading" class="md-portal" :data-portal-theme="portalTheme" :data-portal-cover-filter="coverFilter ? 'on' : 'off'" aria-busy="true" aria-label="加载中">
     <div class="md-portal__inner">
       <section class="md-hero">
         <div class="md-hero__grid">
@@ -284,7 +286,7 @@ function switchView(mode: 'grid' | 'list') {
 
   <StatusView v-else-if="failed || !home" code="500" title="页面加载失败" message="请稍后重试。" />
 
-  <main v-else class="md-portal" :data-portal-theme="portalTheme">
+  <main v-else class="md-portal" :data-portal-theme="portalTheme" :data-portal-cover-filter="coverFilter ? 'on' : 'off'">
     <div class="md-portal__inner">
       <!--
         Hero 是整页的门面：左边一句主张、一个搜索与几个示例词，右边一幅水彩山湖，

@@ -7,6 +7,8 @@ export interface UiSettings {
   themeMode: 'light' | 'dark' | 'system'
   /** 门户首页主题皮肤，仅本地外观偏好；空串 = 本机没选过，跟随站点默认 */
   portalTheme: string
+  /** 门户首页知识库封面是否跟随主题色滤镜，仅本地外观偏好，默认开启 */
+  portalCoverFilter: boolean
   defaultView: string
   kbView: 'grid' | 'list'
   [key: string]: unknown
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   codeTheme: 'theme',
   themeMode: 'system',
   portalTheme: '',
+  portalCoverFilter: true,
   defaultView: 'read',
   kbView: 'grid'
 }

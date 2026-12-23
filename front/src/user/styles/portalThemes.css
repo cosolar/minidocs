@@ -32,6 +32,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 14%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 32%, transparent);
   --pt-logo-filter: hue-rotate(-150deg) saturate(1.15) brightness(1.18);
+  --pt-cover-filter: hue-rotate(-150deg) saturate(1.05) brightness(1.02);
 }
 .md-portal[data-portal-theme='peach'] {
   --pt-bg-top: #fff6e9;
@@ -65,6 +66,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 22%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 45%, transparent);
   --pt-logo-filter: hue-rotate(-150deg) saturate(1) brightness(1.5);
+  --pt-cover-filter: hue-rotate(-150deg) saturate(.95) brightness(.82);
 }
 [data-theme='dark'] .md-portal[data-portal-theme='peach'] {
   --pt-bg-dark: #1f1610;
@@ -162,6 +164,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 14%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 32%, transparent);
   --pt-logo-filter: hue-rotate(162deg) saturate(1.02) brightness(1);
+  --pt-cover-filter: hue-rotate(162deg) saturate(1.02) brightness(1);
 }
 .md-portal[data-portal-theme='sakura'] {
   --pt-bg-top: #fff1f7;
@@ -195,6 +198,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 22%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 45%, transparent);
   --pt-logo-filter: hue-rotate(162deg) saturate(1.02) brightness(1.45);
+  --pt-cover-filter: hue-rotate(162deg) saturate(.95) brightness(.82);
 }
 [data-theme='dark'] .md-portal[data-portal-theme='sakura'] {
   --pt-bg-dark: #1f1219;
@@ -292,6 +296,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 14%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 32%, transparent);
   --pt-logo-filter: hue-rotate(28deg) saturate(1.05) brightness(.98);
+  --pt-cover-filter: hue-rotate(28deg) saturate(1.05) brightness(.98);
 }
 .md-portal[data-portal-theme='ocean'] {
   --pt-bg-top: #eef7ff;
@@ -325,6 +330,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 22%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 45%, transparent);
   --pt-logo-filter: hue-rotate(28deg) saturate(1) brightness(1.38);
+  --pt-cover-filter: hue-rotate(28deg) saturate(.95) brightness(.82);
 }
 [data-theme='dark'] .md-portal[data-portal-theme='ocean'] {
   --pt-bg-dark: #101c29;
@@ -422,6 +428,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 14%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 32%, transparent);
   --pt-logo-filter: saturate(.14) sepia(.12) brightness(.8);
+  --pt-cover-filter: saturate(.2) sepia(.12) brightness(.92);
 }
 .md-portal[data-portal-theme='ink'] {
   --pt-bg-top: #f9f4ea;
@@ -455,6 +462,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 22%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 45%, transparent);
   --pt-logo-filter: saturate(.12) brightness(1.55);
+  --pt-cover-filter: saturate(.25) brightness(.78);
 }
 [data-theme='dark'] .md-portal[data-portal-theme='ink'] {
   --pt-bg-dark: #1a1713;
@@ -552,6 +560,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 14%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 32%, transparent);
   --pt-logo-filter: hue-rotate(90deg) saturate(1.05) brightness(1.02);
+  --pt-cover-filter: hue-rotate(90deg) saturate(1.05) brightness(1.02);
 }
 .md-portal[data-portal-theme='violet'] {
   --pt-bg-top: #f5f1ff;
@@ -585,6 +594,7 @@
   --md-scrollbar-thumb: color-mix(in srgb, var(--md-primary) 22%, transparent);
   --md-scrollbar-thumb-hover: color-mix(in srgb, var(--md-primary) 45%, transparent);
   --pt-logo-filter: hue-rotate(90deg) saturate(.95) brightness(1.55);
+  --pt-cover-filter: hue-rotate(90deg) saturate(.95) brightness(.82);
 }
 [data-theme='dark'] .md-portal[data-portal-theme='violet'] {
   --pt-bg-dark: #1a1429;
@@ -692,4 +702,23 @@
 .md-portal .md-footer__logo.is-image img {
   filter: var(--pt-logo-filter, none);
   transition: filter .25s ease;
+}
+
+/*
+ * 默认皮肤薄荷清风：知识库封面多为青绿插画，亮色保持原图；
+ * 暗色沿用 portal.css 原有的压暗适配，避免切到默认皮肤时封面突然变亮。
+ */
+.md-portal[data-portal-theme='mint'] {
+  --pt-cover-filter: none;
+}
+[data-theme='dark'] .md-portal[data-portal-theme='mint'] {
+  --pt-cover-filter: brightness(.8) saturate(1.05);
+}
+
+/*
+ * 知识库图片封面跟随主题色：只在门户首页、且访客开启封面滤镜时生效；
+ * 关闭后撤掉这条规则，封面恢复原本配色（暗色下仍保留基础压暗）。
+ */
+.md-portal[data-portal-cover-filter='on'] .md-card__cover-img {
+  filter: var(--pt-cover-filter, none);
 }
