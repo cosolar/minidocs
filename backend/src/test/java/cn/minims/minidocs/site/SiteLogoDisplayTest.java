@@ -176,6 +176,23 @@ class SiteLogoDisplayTest {
                 .hasMessageContaining("不存在");
     }
 
+    @Test
+    @DisplayName("默认门户主题：写进去原样读回，空串清除，未知皮肤 id 直接拒绝")
+    void portalThemeRoundTripsAndValidates() {
+        SiteConfigVO vo = service.update(patch("portalTheme", "sakura"));
+        assertThat(vo.portalTheme()).isEqualTo("sakura");
+        assertThat(JsonUtil.toMap(row.get().getConfig()))
+                .containsEntry(SiteConfig.KEY_PORTAL_THEME, "sakura");
+
+        vo = service.update(patch("portalTheme", ""));
+        assertThat(vo.portalTheme()).isNull();
+        assertThat(JsonUtil.toMap(row.get().getConfig())).doesNotContainKey(SiteConfig.KEY_PORTAL_THEME);
+
+        assertThatThrownBy(() -> service.update(patch("portalTheme", "no-such-skin")))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("不存在");
+    }
+
     private Map<String, Object> patch(Object... pairs) {
         Map<String, Object> patch = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2) {

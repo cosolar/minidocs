@@ -1,6 +1,7 @@
 @import '@/shared/styles/variables.css';
 @import '@/shared/styles/markdown.css';
 @import '@/user/styles/portal.css';
+@import '@/user/styles/portalThemes.css';
 
 * { box-sizing: border-box; }
 
@@ -169,8 +170,53 @@ button { font-family: inherit; }
 /* 小号：工具条、卡片动作栏里用，圆角跟设计系统的 8px 对齐，不再自成一档 9px */
 .md-btn--sm { height: 28px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
 .md-btn--ghost { background: transparent; }
-.md-btn--dark { background: #1f2333; border-color: #1f2333; color: #fff; }
-.md-btn--dark:hover { background: #2c3247; border-color: #2c3247; color: #fff; }
+/*
+ * 顶栏的访客入口（注册 / 登录）：胶囊形，颜色全部跟着当前门户主题走，
+ * 与右侧明暗药丸、头像胶囊同一套圆角语言。
+ * 注册是轻量描边胶囊，登录用主题主色渐变实心，形成一轻一重的层级。
+ */
+.md-btn--auth-ghost {
+  border-radius: 999px;
+  padding: 0 15px;
+  font-weight: 600;
+  color: var(--md-primary);
+  border-color: color-mix(in srgb, var(--md-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.md-btn--auth-ghost:hover {
+  color: var(--md-primary);
+  border-color: color-mix(in srgb, var(--md-primary) 62%, transparent);
+  background: color-mix(in srgb, var(--md-primary) 15%, transparent);
+  box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--md-primary) 40%, transparent);
+}
+.md-btn--auth-primary {
+  border-radius: 999px;
+  padding: 0 17px;
+  font-weight: 600;
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 62%, var(--md-accent)));
+  box-shadow:
+    0 4px 12px -4px color-mix(in srgb, var(--md-primary) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+.md-btn--auth-primary:hover {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--md-primary-hover), color-mix(in srgb, var(--md-primary-hover) 60%, var(--md-accent)));
+  box-shadow:
+    0 6px 16px -4px color-mix(in srgb, var(--md-primary) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .28);
+  transform: translateY(-1px);
+}
+.md-btn--auth-primary:active { transform: translateY(1px); }
+/* 暗色下各主题主色都是浅色调，白字对比度不够，改用深色字 */
+[data-theme='dark'] .md-btn--auth-primary,
+[data-theme='dark'] .md-btn--auth-primary:hover {
+  color: color-mix(in srgb, var(--md-primary) 14%, var(--md-bg));
+}
 .md-btn--success { background: var(--md-success); border-color: var(--md-success); color: #fff; }
 .md-btn--success:hover { background: #15803d; border-color: #15803d; color: #fff; }
 /*

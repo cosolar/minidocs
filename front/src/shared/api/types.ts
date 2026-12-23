@@ -503,6 +503,8 @@ export interface SiteConfig {
   logoOnly?: boolean
   /** 默认阅读主题 id（管理员配置）；只作用于没选过主题的新访客 */
   readerTheme?: string
+  /** 默认门户主题皮肤 id（管理员配置）；只作用于没在本机选过皮肤的访客 */
+  portalTheme?: string
   /**
    * 注册是否真的要求邮箱验证。
    *

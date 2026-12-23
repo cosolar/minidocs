@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 站点配置读写。
@@ -65,6 +66,9 @@ public class SiteConfigServiceImpl implements SiteConfigService {
     private static final int SMTP_USER_MAX = 320;
     private static final int SMTP_PASSWORD_MAX = 512;
     private static final int SMTP_FROM_MAX = 320;
+
+    /** 门户皮肤只有前端内置的六套，id 写错会让访客静默落回默认，写入时就拦掉。 */
+    private static final Set<String> PORTAL_THEME_IDS = Set.of("mint", "peach", "sakura", "ocean", "ink", "violet");
 
     /** patch 里的一次性指令键：显式清除已存的 SMTP 口令（不是站点配置的组成部分，故不入 SiteConfig 常量） */
     private static final String PATCH_SMTP_PASSWORD_CLEAR = "smtpPasswordClear";
@@ -99,6 +103,7 @@ public class SiteConfigServiceImpl implements SiteConfigService {
             applyLogoOnly(config, patch);
             applyBaseUrl(config, patch);
             applyReaderTheme(config, patch);
+            applyPortalTheme(config, patch);
             applyRegisterEnabled(config, patch);
         }
         save(config);
@@ -340,6 +345,27 @@ public class SiteConfigServiceImpl implements SiteConfigService {
     }
 
     /**
+     * 默认门户主题：只认「patch 里显式带了这一项」，空串清除（回到内置薄荷清风）。
+     *
+     * <p>与默认阅读主题同一口径：只影响没在本机选过皮肤的访客，访客自己的选择不被覆盖。</p>
+     */
+    private void applyPortalTheme(Map<String, Object> config, Map<String, Object> patch) {
+        if (!patch.containsKey(SiteConfig.KEY_PORTAL_THEME)) {
+            return;
+        }
+        Object raw = patch.get(SiteConfig.KEY_PORTAL_THEME);
+        String value = raw == null ? "" : String.valueOf(raw).trim();
+        if (value.isEmpty()) {
+            config.remove(SiteConfig.KEY_PORTAL_THEME);
+            return;
+        }
+        if (!PORTAL_THEME_IDS.contains(value)) {
+            throw BizException.param("默认门户主题不存在: " + value);
+        }
+        config.put(SiteConfig.KEY_PORTAL_THEME, value);
+    }
+
+    /**
      * SMTP 主机：去空白、拒带协议前缀与端口。
      *
      * <p>管理员最常见的两种贴法是 {@code https://smtp.qq.com} 和 {@code smtp.qq.com:465}。
@@ -560,6 +586,7 @@ public class SiteConfigServiceImpl implements SiteConfigService {
                 logoSize(config.get(SiteConfig.KEY_LOGO_HEIGHT)),
                 Boolean.parseBoolean(text(config.get(SiteConfig.KEY_LOGO_ONLY))),
                 text(config.get(SiteConfig.KEY_READER_THEME)),
+                text(config.get(SiteConfig.KEY_PORTAL_THEME)),
                 // 与注册/登录闸门同一个判断，且复用这次已经读出来的配置：不另查一次库，
                 // 也不允许前端拿到一个和后端行为不一致的布尔
                 mailSettingsReader.read(config).verificationRequired(),

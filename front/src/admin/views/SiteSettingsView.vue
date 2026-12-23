@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 站点设置：品牌（名称 / 副标题 / Logo / 图标）/ 分享链接 / 邮件与邮箱验证 / 阅读主题（路由 {@code /platform/site}）。
+ * 站点设置：品牌（名称 / 副标题 / Logo / 图标）/ 分享链接 / 邮件与邮箱验证 / 门户主题 / 阅读主题（路由 {@code /platform/site}）。
  *
  * <p>这一页改的是「整个部署」的品牌，不是某个组织、也不是某个人：所以它不带组织段，
  * 门槛是平台角色（路由 meta.platformAdmin + 后端 {@code /api/platform/site} 的 AdminInterceptor）。
@@ -23,6 +23,7 @@ import { useSiteStore } from '@/shared/stores/site'
 import type { SiteConfig, SiteMailVO } from '@/shared/api/types'
 import { DEFAULT_FAVICON, DEFAULT_LOGO } from '@/shared/brand'
 import { DEFAULT_THEME, themeSwatch, type ThemePack } from '@/shared/readerTheme'
+import { DEFAULT_PORTAL_THEME, PORTAL_THEMES, type PortalThemeOption } from '@/shared/portalTheme'
 import { downloadThemeTemplate } from '@/shared/themeTemplate'
 
 const site = useSiteStore()
@@ -34,7 +35,7 @@ const uploadingIcon = ref(false)
 const fileRef = ref<HTMLInputElement | null>(null)
 const iconFileRef = ref<HTMLInputElement | null>(null)
 
-const form = reactive({ name: '', subtitle: '', baseUrl: '', readerTheme: '' })
+const form = reactive({ name: '', subtitle: '', baseUrl: '', portalTheme: '', readerTheme: '' })
 
 /**
  * Logo 显示方式：宽高留空 = 跟随各品牌位默认尺寸，「只显示 Logo」= 隐藏名称与副标题。
@@ -94,6 +95,7 @@ async function load() {
     form.name = data.name || ''
     form.subtitle = data.subtitle || ''
     form.baseUrl = data.baseUrl || ''
+    form.portalTheme = data.portalTheme || ''
     form.readerTheme = data.readerTheme || ''
     logoForm.width = data.logoWidth ?? null
     logoForm.height = data.logoHeight ?? null
@@ -358,6 +360,36 @@ async function sendTestMail() {
     ElMessage.success('测试邮件已发出，请查收（也看看垃圾邮件箱）')
   } finally {
     mailTesting.value = false
+  }
+}
+
+/* ------------------------------------------------------------------ 门户主题 */
+const portalThemeSaving = ref(false)
+
+/** 未设置时新访客跟随内置薄荷清风，所以「默认」在界面上就是薄荷清风这张卡片 */
+const currentDefaultPortalId = computed(() => form.portalTheme || DEFAULT_PORTAL_THEME)
+
+function isDefaultPortalTheme(theme: PortalThemeOption) {
+  return theme.id === currentDefaultPortalId.value
+}
+
+/**
+ * 点卡片即设为新访客默认皮肤。
+ *
+ * <p>与阅读主题同一口径：空串 = 清除（回到内置薄荷清风）。
+ * 访客自己在门户顶栏选过的皮肤存在本机，不会被这里覆盖。</p>
+ */
+async function setDefaultPortalTheme(theme: PortalThemeOption) {
+  if (portalThemeSaving.value || isDefaultPortalTheme(theme)) return
+  portalThemeSaving.value = true
+  try {
+    const nextId = theme.id === DEFAULT_PORTAL_THEME ? '' : theme.id
+    const data = await siteApi.update({ portalTheme: nextId })
+    site.apply(data)
+    form.portalTheme = data.portalTheme || ''
+    ElMessage.success(nextId ? `新访客将使用「${theme.name}」门户主题` : '新访客将跟随内置「薄荷清风」')
+  } finally {
+    portalThemeSaving.value = false
   }
 }
 
@@ -796,6 +828,51 @@ onMounted(() => {
               测试发送会使用<strong>已经保存</strong>的设置，所以修改后先点「保存邮件配置」再测试。发送失败时会显示邮件服务器返回的原因，方便检查端口、加密方式和授权码。
             </HelpTip>
           </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="md-card-panel">
+      <div class="md-panel-head">
+        <div class="md-panel-head__text">
+          <h2>门户主题<HelpTip :width="400" text="门户首页提供六套主题皮肤，访客可以在顶栏的调色盘按钮里随时切换，每套都自带明亮与暗黑两档。点击卡片可把它设为新访客的默认皮肤：没在本机选过皮肤的访客第一次打开门户就套用它；自己选过皮肤的人，仍以访客本机的选择为准。" /></h2>
+          <p class="md-panel-desc">点击主题卡片可设为新访客首次打开门户时的默认皮肤；访客自己选过的偏好不会被覆盖。</p>
+        </div>
+        <span class="md-ad-chip">访客可选</span>
+      </div>
+      <div class="md-panel-body">
+        <div class="md-theme-grid">
+          <div
+            v-for="theme in PORTAL_THEMES"
+            :key="theme.id"
+            class="md-theme-card"
+            :class="{ 'is-default': isDefaultPortalTheme(theme), 'is-saving': portalThemeSaving }"
+            role="button"
+            tabindex="0"
+            :aria-pressed="isDefaultPortalTheme(theme)"
+            @click="setDefaultPortalTheme(theme)"
+            @keydown.enter.prevent="setDefaultPortalTheme(theme)"
+            @keydown.space.prevent="setDefaultPortalTheme(theme)"
+          >
+            <div class="md-theme-card__swatch" aria-hidden="true">
+              <span class="md-theme-card__half" :style="{ background: theme.swatch[0] }">
+                <i class="md-theme-card__bar" :style="{ background: theme.swatch[1] }"></i>
+                <i class="md-theme-card__bar is-thin" :style="{ background: theme.swatch[2] }"></i>
+              </span>
+              <span class="md-theme-card__half is-dark" :style="{ background: theme.darkSwatch[0] }">
+                <i class="md-theme-card__bar" :style="{ background: theme.darkSwatch[1] }"></i>
+                <i class="md-theme-card__bar is-thin" :style="{ background: theme.darkSwatch[2] }"></i>
+              </span>
+            </div>
+            <div class="md-theme-card__head">
+              <strong class="md-theme-card__name">{{ theme.name }}</strong>
+              <span
+                class="md-theme-card__tag"
+                :class="{ 'is-accent': isDefaultPortalTheme(theme) }"
+              >{{ isDefaultPortalTheme(theme) ? '默认主题' : '皮肤' }}</span>
+            </div>
+            <p class="md-theme-card__desc">{{ theme.desc }}</p>
+          </div>
         </div>
       </div>
     </div>

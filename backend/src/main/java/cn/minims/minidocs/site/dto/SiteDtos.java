@@ -28,6 +28,9 @@ public final class SiteDtos {
      * <p>{@code readerTheme} 是管理员选的「默认阅读主题」id：只对没选过主题的新访客生效，
      * 读者一旦在本地选过自己的，就以读者的为准。null = 未配置，前端用内置默认。</p>
      *
+     * <p>{@code portalTheme} 是管理员选的「默认门户主题皮肤」id，口径与 {@code readerTheme} 相同：
+     * 只对没在本机选过皮肤的新访客生效；null = 未配置，前端用内置薄荷清风。</p>
+     *
      * <p>{@code emailVerifyRequired} 是<b>当前真正生效</b>的注册验证要求，不只是管理员存下的开关：
      * 开关打开但 SMTP 没配齐时它是 false，因为那种状态下验证邮件发不出去，
      * 强制验证等于把所有注册者挡在门外。注册页用它决定邮箱是否必填、
@@ -40,7 +43,8 @@ public final class SiteDtos {
      */
     public record SiteConfigVO(String name, String subtitle, String logo, String logoSrc, String icon, String iconSrc,
                                String baseUrl, Integer logoWidth, Integer logoHeight, Boolean logoOnly,
-                               String readerTheme, Boolean emailVerifyRequired, Boolean registerEnabled) {
+                               String readerTheme, String portalTheme,
+                               Boolean emailVerifyRequired, Boolean registerEnabled) {
 
         /** Logo 接口在上下文内的路径，对外地址要再补上上下文前缀（见 {@code AppPaths}） */
         public static final String LOGO_PREFIX = "/api/site-logos/";

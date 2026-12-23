@@ -6,14 +6,18 @@ import PortalStats from '@/user/components/PortalStats.vue'
 import SiteFooter from '@/user/components/SiteFooter.vue'
 import StatusView from '@/user/views/StatusView.vue'
 import { portalApi } from '@/user/api'
+import { resolvePortalTheme } from '@/shared/portalTheme'
 import { useSessionStore } from '@/user/stores/session'
 import { useSettingsStore } from '@/shared/stores/settings'
+import { useSiteStore } from '@/shared/stores/site'
 import { useBodyClasses } from '@/user/composables/useBodyClasses'
 import type { KbVO } from '@/shared/api/types'
 import type { PortalHomeVO } from '@/user/api/types'
 
 const session = useSessionStore()
 const settings = useSettingsStore()
+const site = useSiteStore()
+const portalTheme = computed(() => resolvePortalTheme(settings.value.portalTheme, site.value.portalTheme))
 
 const home = ref<PortalHomeVO | null>(null)
 const loading = ref(true)
@@ -255,7 +259,7 @@ function switchView(mode: 'grid' | 'list') {
 
 <template>
   <!-- 首屏骨架：Hero、能力条与卡片按真实尺寸占位，加载完成时页面不跳 -->
-  <div v-if="loading" class="md-portal" aria-busy="true" aria-label="加载中">
+  <div v-if="loading" class="md-portal" :data-portal-theme="portalTheme" aria-busy="true" aria-label="加载中">
     <div class="md-portal__inner">
       <section class="md-hero">
         <div class="md-hero__grid">
@@ -280,7 +284,7 @@ function switchView(mode: 'grid' | 'list') {
 
   <StatusView v-else-if="failed || !home" code="500" title="页面加载失败" message="请稍后重试。" />
 
-  <main v-else class="md-portal">
+  <main v-else class="md-portal" :data-portal-theme="portalTheme">
     <div class="md-portal__inner">
       <!--
         Hero 是整页的门面：左边一句主张、一个搜索与几个示例词，右边一幅水彩山湖，

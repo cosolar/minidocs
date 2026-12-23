@@ -5,6 +5,8 @@ export interface UiSettings {
   contentWidth: number
   codeTheme: string
   themeMode: 'light' | 'dark' | 'system'
+  /** 门户首页主题皮肤，仅本地外观偏好；空串 = 本机没选过，跟随站点默认 */
+  portalTheme: string
   defaultView: string
   kbView: 'grid' | 'list'
   [key: string]: unknown
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   // 默认跟随阅读主题：主题包里配好的代码配色与纸色是一套，单独挑一档反而容易撞色
   codeTheme: 'theme',
   themeMode: 'system',
+  portalTheme: '',
   defaultView: 'read',
   kbView: 'grid'
 }

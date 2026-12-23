@@ -43,6 +43,8 @@ public class SiteConfig {
     public static final String KEY_BASE_URL = "baseUrl";
     /** JSON 键：默认阅读主题 id（只作用于没选过主题的新访客；缺键表示用内置默认） */
     public static final String KEY_READER_THEME = "readerTheme";
+    /** JSON 键：默认门户主题皮肤 id（只作用于没在本机选过皮肤的新访客；缺键表示用内置薄荷清风） */
+    public static final String KEY_PORTAL_THEME = "portalTheme";
 
     /**
      * JSON 键：是否允许自助注册。

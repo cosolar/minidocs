@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Icon from '@/user/components/Icon.vue'
 import ThemeToggle from '@/shared/components/ThemeToggle.vue'
+import PortalThemePicker from '@/user/components/PortalThemePicker.vue'
+import { resolvePortalTheme } from '@/shared/portalTheme'
 import { useSessionStore } from '@/user/stores/session'
 import { useSearchPanel } from '@/user/composables/useSearchPanel'
 import { useSettingsStore } from '@/shared/stores/settings'
@@ -33,6 +35,12 @@ const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
 const isDark = computed(() => settings.value.themeMode === 'dark'
   || (settings.value.themeMode === 'system' && prefersDark.matches))
 const themeLabel = computed(() => `切换到${isDark.value ? '明亮' : '暗黑'}模式`)
+
+/** 门户皮肤只在门户首页生效：顶栏跟着一起换色，阅读页保持中性玻璃 */
+const isPortal = computed(() => route.name === 'portal')
+const portalTheme = computed(() => (isPortal.value
+  ? resolvePortalTheme(settings.value.portalTheme, site.value.portalTheme)
+  : undefined))
 
 function toggleTheme() {
   settings.patchLocal({ themeMode: isDark.value ? 'light' : 'dark' })
@@ -113,7 +121,7 @@ async function logout() {
 </script>
 
 <template>
-  <header class="md-topbar">
+  <header class="md-topbar" :data-portal-theme="portalTheme">
     <div class="md-topbar__inner">
       <router-link class="md-brand" to="/">
         <span class="md-brand__logo is-image" :style="site.logoStyle" aria-hidden="true">
@@ -142,18 +150,21 @@ async function logout() {
           <Icon name="github" :size="17" />
         </a>
 
+        <!-- 门户皮肤选择：只在门户首页出现，避免把阅读页也染上主题色 -->
+        <PortalThemePicker v-if="isPortal" />
+
+        <!-- 明暗开关在身份区前面：访客态时排在注册 / 登录按钮左侧 -->
+        <ThemeToggle :dark="isDark" :label="themeLabel" @toggle="toggleTheme" />
+
         <template v-if="!session.loggedIn">
           <!-- 注册开关的真值在后端，这里不预判：关着时后端那句 403 文案会直接显示出来 -->
-          <a class="md-btn md-btn--ghost" :href="registerHref">
+          <a class="md-btn md-btn--auth-ghost" :href="registerHref">
             <Icon name="plus" :size="13" />注册
           </a>
-          <a class="md-btn md-btn--dark" :href="loginHref">
+          <a class="md-btn md-btn--auth-primary" :href="loginHref">
             <Icon name="login" :size="13" />登录
           </a>
         </template>
-
-        <!-- 明暗开关贴着账号区，挨着头像 -->
-        <ThemeToggle :dark="isDark" :label="themeLabel" @toggle="toggleTheme" />
 
         <div v-if="session.loggedIn" ref="userRef" class="md-user">
           <button
